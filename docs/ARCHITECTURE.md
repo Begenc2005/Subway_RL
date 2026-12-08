@@ -31,10 +31,18 @@ Saat eşleme: evdev zaman damgası bazı cihazlarda CLOCK_REALTIME, bazılarınd
 ### 3. Etiket kaydırma (label shift)
 İnsan t anında swipe yaptıysa etiket `ts ≤ t − label_shift` olan son kareye konur. `label_shift` (varsayılan 80 ms) **ajanın kendi gecikmesidir** (yakalama, çıkarım ve jest süresi). Böylece ajanın swipe'ı oyuna insanınkiyle aynı anda ulaşır. Zıplama gibi zamanlaması kritik hareketler için bu önemlidir.
 
-### 4. Eylem geçmişi girdisi + cooldown
-Şerit değiştirme animasyonu ~200 ms sürer. Bu sırada ekran hâlâ "sola git" gibi görünür ve basit bir model ikinci kez swipe yapar (iki şerit kayar). Çözüm iki katmanlı:
-- Modele son 8 adımın eylemleri one-hot olarak verilir ("az önce sola gittim").
-- Aynı eylem 3 adım içinde tekrarlanmaz (cooldown).
+### 4. Çift swipe önleme: cooldown (ve neden eylem geçmişi KULLANILMIYOR)
+Şerit değiştirme animasyonu ~200 ms sürer. Bu sırada ekran hâlâ "sola git" gibi görünür ve model ikinci kez swipe yapabilir (iki şerit kayar). Bunu karar kuralındaki **cooldown** önler: aynı eylem 3 adım içinde tekrarlanmaz. 4 karelik yığın da hareketin sürdüğünü gösterir.
+
+İlk tasarımda modele son 8 eylem de veriliyordu. Simülatör deneyinde bu, taklit öğrenmenin bilinen **nedensel karışıklık (causal confusion)** sorununa yol açtı (de Haan ve ark., NeurIPS 2019). Uzman eylemleri art arda yaptığı için (eylem etiketli karelerin %91'inde son 8 adımda başka bir eylem vardı), model ekrana bakmak yerine "az önce bir şey yaptıysam yine yap" kısayolunu öğrendi:
+
+| Değerlendirme | Olay-F1 |
+|---|---|
+| Doğrulama, gerçek geçmişle | 0.89 |
+| Aynı model, geçmiş sıfırlanınca | 0.34 |
+| Kapalı döngüde oynama | neredeyse hiç eylem yok, ilk engelde ölüm |
+
+Bu yüzden `PolicyNet(use_history=False)` varsayılandır: geçmiş girdisi ONNX arayüzünde korunur (telefon kodu değişmez) ama model içinde sıfırlanır. Bu bulgu tezde "tasarım hatası ve düzeltmesi" olarak anlatılabilir (E4 ablation).
 
 ### 5. Sınıf dengesizliği ve kalibrasyon
 Karelerin ~%90'ı NOOP'tur. Kayıp, `1/sqrt(frekans)` ağırlıklıdır. Bu ağırlıklandırma olasılıkları saptırır; eğitim sonunda `logit_bias = −log(w)` ile düzeltilir, böylece çıktılar kalibre olur. Karar kuralı: "NOOP dışındaki en olası eylemin olasılığı ≥ min_conf ise o eylemi yap". `min_conf`, doğrulama verisinde olay-F1'i en iyi yapan değer olarak otomatik seçilir.
@@ -47,8 +55,8 @@ Küçük bir CNN (≈85K parametre) 5 sınıfı ayırır. Gerçek zamanda tek ka
 - Otomatik yeniden başlatma (`taps.json`)
 
 ### 7. Politika ağı
-Girdi: son 4 kare `[4,160,96,3] uint8` ve geçmiş eylemler `[48]`.
-Kodlayıcı: 5x5 stride 2 konvolüsyon ve 3 ResBlock (stride 2), çıkış `128×10×6`, ardından FC 256. Eylem geçmişi FC 64'ten geçer, ikisi birleşip 256'lık gövdeye girer. Çıkışlar: politika (6) ve değer (1, PPO için). Yaklaşık 2.4M parametre; PC CPU'da ~5 ms, telefonda ONNX ile ~5-20 ms.
+Girdi: son 4 kare `[4,160,96,3] uint8` ve geçmiş eylemler `[48]` (varsayılan olarak yok sayılır, bkz. 4).
+Kodlayıcı: 5x5 stride 2 konvolüsyon ve 3 ResBlock (stride 2), çıkış `128×10×6`, ardından FC 256, sonra 256'lık gövde. Çıkışlar: politika (6) ve değer (1, PPO için). Yaklaşık 2.4M parametre; PC CPU'da ~5 ms, telefonda ONNX ile ~5-20 ms.
 
 Veri artırma: parlaklık/kontrast, ±4 piksel kaydırma, yatay ayna (SOL↔SAĞ etiketleri ve geçmişte de değiştirilir).
 

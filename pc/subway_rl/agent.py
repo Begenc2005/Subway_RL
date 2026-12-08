@@ -1,4 +1,4 @@
-"""Ajan çalışma zamanı: kare yığını + eylem geçmişi + karar kuralı.
+"""Ajan çalışma zamanı: kare yığını + eylem geçmişi (model varsayılan olarak yok sayar) + karar kuralı.
 
 Aynı mantık Android tarafında `AgentRunner.kt` içinde birebir uygulanır.
 Karar kuralı:

@@ -38,9 +38,16 @@ def _prep(frames: torch.Tensor) -> torch.Tensor:
 
 
 class PolicyNet(nn.Module):
-    def __init__(self, stack: int = STACK, hist: int = HIST, n_actions: int = N_ACTIONS, width: int = 32):
+    def __init__(self, stack: int = STACK, hist: int = HIST, n_actions: int = N_ACTIONS, width: int = 32,
+                 use_history: bool = False):
         super().__init__()
         self.stack, self.hist, self.n_actions = stack, hist, n_actions
+        # use_history=False (varsayılan): geçmiş eylem girdisi YOK SAYILIR.
+        # Neden: taklit öğrenmede "nedensel karışıklık" (de Haan ve ark. 2019) - model ekrana
+        # bakmak yerine "az önce eylem yaptıysam yine yap" kısayolunu öğreniyor (simülatörde
+        # ölçüldü: geçmiş sıfırlanınca olay-F1 0.89 -> 0.34). Çift swipe'ı cooldown kuralı önler.
+        # Girdi ONNX arayüzünde korunur, böylece telefon kodu değişmez.
+        self.use_history = use_history
         w = width
         self.enc = nn.Sequential(
             conv_bn(stack * OBS_C, w, 5, 2),        # 80x48
@@ -60,6 +67,8 @@ class PolicyNet(nn.Module):
 
     def features(self, frames, history):
         z = self.fc(self.enc(_prep(frames)))
+        if not self.use_history:
+            history = history * 0.0
         return self.trunk(torch.cat([z, self.hfc(history)], 1))
 
     def forward(self, frames, history):

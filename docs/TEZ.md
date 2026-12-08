@@ -16,7 +16,7 @@
 | E1 | Veri miktarı | 30 dk / 1 sa / 2 sa / 4 sa insan verisiyle BC |
 | E2 | DAgger | BC (N saat) ve BC + DAgger (N−1 sa + 1 sa müdahale) |
 | E3 | PPO | DAgger politikası, ardından PPO (KL β = 0 / 0.2 / 1.0) |
-| E4 | Ablation | geçmiş girdisi yok · label_shift = 0 · STACK = 1 · ayna artırma yok |
+| E4 | Ablation | eylem geçmişi girdisi (nedensel karışıklık, `use_history=True`) · label_shift = 0 · STACK = 1 · ayna artırma yok |
 | E5 | Telefonda çalışma | PC çıkarımı ve telefon (ONNX) karşılaştırması: süre ve gecikme |
 | E6 | İnsan referansı | Senin 30 oyunluk ortalama süren |
 

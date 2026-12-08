@@ -97,7 +97,7 @@ def metrics(probs: np.ndarray, y: np.ndarray, tol: int = 2, min_conf: float | No
 def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: float = 1e-3,
           init: str | None = None, cfg: LabelCfg | None = None, device: str | None = None,
           workers: int = 2, flip: bool = True, seed: int = 0, kinds=("demo", "dagger"),
-          max_steps_per_epoch: int | None = None, log_path: str | None = None) -> dict:
+          max_steps_per_epoch: int | None = None, log_path: str | None = None, use_history: bool = False) -> dict:
     torch.manual_seed(seed)
     np.random.seed(seed)
     cfg = cfg or LabelCfg()
@@ -118,7 +118,8 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
     w[counts == 0] = 0.0 if counts[NOOP] else 1.0
     lossf = nn.CrossEntropyLoss(weight=torch.tensor(w, dtype=torch.float32, device=device), label_smoothing=0.05)
 
-    net = load_policy(init) if init else PolicyNet()
+    net = load_policy(init) if init else PolicyNet(use_history=use_history)
+    arch = {"use_history": net.use_history}
     net.logit_bias.zero_()  # ham logitler ağırlıklı kayıpla eğitilir
     net = net.to(device)
     bias = torch.tensor(np.log(np.maximum(w, 1e-6)), dtype=torch.float32)
@@ -167,7 +168,7 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
         if m["event_f1"] >= best:
             best, best_m = m["event_f1"], m
             Path(out).parent.mkdir(parents=True, exist_ok=True)
-            torch.save({"model": net.state_dict(), "arch": {}, "metrics": m, "label_cfg": cfg.__dict__,
+            torch.save({"model": net.state_dict(), "arch": arch, "metrics": m, "label_cfg": cfg.__dict__,
                         "class_weights": w.tolist()}, out)
     if log_path:
         Path(log_path).write_text(json.dumps(log, indent=2))
