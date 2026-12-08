@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SubwayRL Ajan</string>
+    <string name="accessibility_label">SubwayRL Ajan (swipe gönderici)</string>
+    <string name="accessibility_desc">Ajanın oyunda swipe ve dokunma yapabilmesi için gereklidir. Ekran içeriğini okumaz.</string>
+</resources>

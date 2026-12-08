@@ -1,0 +1,69 @@
+# Mimari
+
+```
+                ┌──────────────────── TELEFON (Android) ────────────────────┐
+                │ Subway Surfers (değiştirilmemiş)                         │
+                │      ▲ swipe/dokunma            │ ekran                  │
+                │ GestureService            FrameGrabber (MediaProjection) │
+                │ (Accessibility)           360xH yakala -> 96x160 RGB     │
+                │      ▲                          │                        │
+                │      ├──── AgentRunner ◄────────┤  (UYGULAMA MODU)       │
+                │      │     policy.onnx + state.onnx, 20 Hz               │
+                │      └──── BridgeServer ◄───────┘  (ÖĞRENME MODU)        │
+                └────────────────│─────────────────────────────────────────┘
+                     TCP 7777 (adb forward)   +   adb shell getevent (insan dokunuşları)
+                ┌────────────────▼──────────────── PC ───────────────────────┐
+                │ AppDevice ── record / play / dagger / ppo / deploy         │
+                │ Session (diskte) ── dataset ── train_bc / states / ppo     │
+                └────────────────────────────────────────────────────────────┘
+```
+
+## Temel tasarım kararları
+
+### 1. Ön-işleme telefonda, iki modda da aynı kod
+Gözlem karesi (96x160 RGB) **her zaman telefonda** `FrameGrabber.latestObs()` ile üretilir. Öğrenme modunda PC'ye bu baytlar gönderilir, uygulama modunda aynı baytlar ONNX modeline verilir. Böylece "eğitimde başka, uygulamada başka görüntü" hatası olamaz. Normalizasyon (`/127.5 - 1`) modelin içindedir.
+
+### 2. İnsan swipe'ları `getevent` ile okunur
+Kullanıcı oyunu telefonda doğal şekilde oynar. `adb shell getevent -lt` dokunmatik ekranın ham olaylarını verir (root gerekmez). `touch.SwipeDetector`, oyunun algıladığı gibi hareket eşiği (ekran genişliğinin %4.5'i) aşıldığı anda yönü belirler ve her dokunuşta tek swipe üretir. İki kısa dokunuş (<320 ms) HOVER (kaykay) olarak algılanır.
+
+Saat eşleme: evdev zaman damgası bazı cihazlarda CLOCK_REALTIME, bazılarında CLOCK_MONOTONIC'tir. Her kare hem `System.nanoTime()` hem de `currentTimeMillis()` taşır; `ClockMapper` ilk olayda hangisinin olduğunu otomatik bulur.
+
+### 3. Etiket kaydırma (label shift)
+İnsan t anında swipe yaptıysa etiket `ts ≤ t − label_shift` olan son kareye konur. `label_shift` (varsayılan 80 ms) **ajanın kendi gecikmesidir** (yakalama, çıkarım ve jest süresi). Böylece ajanın swipe'ı oyuna insanınkiyle aynı anda ulaşır. Zıplama gibi zamanlaması kritik hareketler için bu önemlidir.
+
+### 4. Eylem geçmişi girdisi + cooldown
+Şerit değiştirme animasyonu ~200 ms sürer. Bu sırada ekran hâlâ "sola git" gibi görünür ve basit bir model ikinci kez swipe yapar (iki şerit kayar). Çözüm iki katmanlı:
+- Modele son 8 adımın eylemleri one-hot olarak verilir ("az önce sola gittim").
+- Aynı eylem 3 adım içinde tekrarlanmaz (cooldown).
+
+### 5. Sınıf dengesizliği ve kalibrasyon
+Karelerin ~%90'ı NOOP'tur. Kayıp, `1/sqrt(frekans)` ağırlıklıdır. Bu ağırlıklandırma olasılıkları saptırır; eğitim sonunda `logit_bias = −log(w)` ile düzeltilir, böylece çıktılar kalibre olur. Karar kuralı: "NOOP dışındaki en olası eylemin olasılığı ≥ min_conf ise o eylemi yap". `min_conf`, doğrulama verisinde olay-F1'i en iyi yapan değer olarak otomatik seçilir.
+
+### 6. Durum sınıflandırıcısı
+Küçük bir CNN (≈85K parametre) 5 sınıfı ayırır. Gerçek zamanda tek karelik hataları önlemek için `StateTracker` değişikliği ancak 4 ardışık karede onaylar. Kullanım yerleri:
+- Eğitim verisinden PLAYING dışındaki kareleri ayıklamak
+- Ölümden önceki 0.5 sn'yi atmak (`death_trim_s`, insanın hatalı kararları)
+- PPO'da bölüm sonu ve ödül
+- Otomatik yeniden başlatma (`taps.json`)
+
+### 7. Politika ağı
+Girdi: son 4 kare `[4,160,96,3] uint8` ve geçmiş eylemler `[48]`.
+Kodlayıcı: 5x5 stride 2 konvolüsyon ve 3 ResBlock (stride 2), çıkış `128×10×6`, ardından FC 256. Eylem geçmişi FC 64'ten geçer, ikisi birleşip 256'lık gövdeye girer. Çıkışlar: politika (6) ve değer (1, PPO için). Yaklaşık 2.4M parametre; PC CPU'da ~5 ms, telefonda ONNX ile ~5-20 ms.
+
+Veri artırma: parlaklık/kontrast, ±4 piksel kaydırma, yatay ayna (SOL↔SAĞ etiketleri ve geçmişte de değiştirilir).
+
+### 8. DAgger
+`dagger` komutunda ajan oynar, `getevent` insan swipe'larını izler. İnsan swipe'ı ajanı geçersiz kılar ve sonraki 0.5 sn ajan bekler (handover). Etiketleme:
+- İnsan swipe'ları: etiket
+- İnsan müdahalesinden önceki 0.6 sn'deki ajan eylemleri: yanlış kabul edilip atılır
+- Müdahale edilmeyen ajan eylemleri: doğru kabul edilir
+
+### 9. PPO
+- BC'den başlar, referans politika = BC (dondurulmuş). Kayıp: `clip-PPO + 0.5·değer + β·KL(π‖π_BC) − 0.002·entropi`
+- İlk iterasyon sadece değer başını ısıtır (politika değişmez)
+- BatchNorm istatistikleri sabit tutulur (küçük RL partileri bozmasın)
+- Ödül: adım başına +0.1, ölüm −5, swipe başına −0.005. Ölüm algılama gecikmesi (4 adım) kadar son adımlar atılır.
+- Güncellemeler bölümler arasında yapılır; o sırada oyun skor ekranında bekler.
+
+## Zamanlama
+Kontrol frekansı 20 Hz'dir. Telefon kareleri sabit hızda gönderir; PC her kareye bir karar verir. Uygulama modunda döngü telefonda 20 Hz'de çalışır.
