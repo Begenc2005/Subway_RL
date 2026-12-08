@@ -154,6 +154,17 @@ class SubwaySim:
         c.rng.setstate(self.rng.getstate())
         return c
 
+    def effective(self, a: int) -> bool:
+        if a == LEFT:
+            return self.lane > 0
+        if a == RIGHT:
+            return self.lane < 2
+        if a == UP:
+            return self.air == 0
+        if a == DOWN:
+            return self.roll == 0
+        return a != NOOP
+
     def _survive(self, plan: list[int], horizon: int) -> int:
         c = self.clone()
         for t in range(horizon):
@@ -174,7 +185,10 @@ class SubwaySim:
         if self.rng.random() > skill:
             return NOOP  # dalgınlık / hata
         best_a, best_v = NOOP, base
-        for a0 in (LEFT, RIGHT, UP, DOWN, NOOP):
+        # Etkisiz eylemleri hiç deneme (en soldayken SOL, havadayken YUKARI...):
+        # aksi halde uzman anlamsız swipe'lar üretir ve model bu gürültüyü taklit eder.
+        useful = [a for a in (LEFT, RIGHT, UP, DOWN) if self.effective(a)]
+        for a0 in useful + [NOOP]:
             for gap in (3, 6):
                 for a1 in (NOOP, LEFT, RIGHT, UP, DOWN):
                     plan = [a0] + [NOOP] * (gap - 1) + [a1]
