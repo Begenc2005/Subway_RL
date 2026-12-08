@@ -37,6 +37,7 @@ class Obstacle:
 class SubwaySim:
     def __init__(self, seed: int = 0):
         self.rng = random.Random(seed)
+        self.erng = random.Random(seed + 10_000)
         self.tick = 0
         self.state = MENU
         self.state_t = 0
@@ -162,7 +163,7 @@ class SubwaySim:
         if a == UP:
             return self.air == 0
         if a == DOWN:
-            return self.roll == 0
+            return True  # yuvarlanırken tekrar AŞAĞI yuvarlanmayı uzatır
         return a != NOOP
 
     def _survive(self, plan: list[int], horizon: int) -> int:
@@ -182,8 +183,8 @@ class SubwaySim:
         base = self._survive([], horizon)
         if base >= horizon:
             return NOOP
-        if self.rng.random() > skill:
-            return NOOP  # dalgınlık / hata
+        if self.erng.random() > skill:
+            return NOOP  # dalgınlık / hata (ayrı RNG: oyunun engel dizisini değiştirmesin)
         best_a, best_v = NOOP, base
         # Etkisiz eylemleri hiç deneme (en soldayken SOL, havadayken YUKARI...):
         # aksi halde uzman anlamsız swipe'lar üretir ve model bu gürültüyü taklit eder.
