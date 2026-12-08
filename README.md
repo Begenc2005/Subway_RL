@@ -54,7 +54,7 @@ pip install -e .
 
 ### 3. Bağlantıyı kontrol et
 
-Telefonda uygulamayı aç ve **"Öğrenme modunu başlat"** düğmesine bas (ekran yakalama iznine "Şimdi başlat" de). Ardından PC'de:
+Telefonda uygulamayı aç ve **"Öğrenme modunu başlat"** düğmesine bas. Ekran yakalama izninde **"Tüm ekran"** seçeneğini seç (Android 14+ "tek uygulama" da sunar; iki modda da hep aynı seçeneği kullan) ve "Şimdi başlat" de. Ardından PC'de:
 
 ```bash
 python -m subway_rl doctor
