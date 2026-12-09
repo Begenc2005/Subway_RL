@@ -175,38 +175,95 @@ class SubwaySim:
                 return t
         return horizon
 
+    # Uzmanın tepki payı (tık): bir eylemi "son mümkün andan" bu kadar önce yapar.
+    # Zıplama/yuvarlanma pencereleri dar (~4-6 tık) olduğu için küçük; şerit değişimi
+    # insanlar gibi erken yapılır. Pay, öğrenen ajana ±zamanlama toleransı bırakır.
+    MARGIN = {LEFT: 8, RIGHT: 8, UP: 3, DOWN: 3}
+    FOLLOW_GAPS = (3, 6, 10)
+    POST_TICKS = 20
+    _TAILS = [[]] + [[NOOP] * (g - 1) + [a1] for g in FOLLOW_GAPS for a1 in (LEFT, RIGHT, UP, DOWN)]
+
+    def _noop_prefixes(self, n: int) -> list["SubwaySim"]:
+        """P[d] = d tık hiçbir şey yapmadan ilerlemiş kopya (ölünceye kadar). Hız için önbellek."""
+        out = [self]
+        c = self.clone()
+        for _ in range(1, n):
+            c.apply(NOOP)
+            c.step()
+            if c.state != PLAYING:
+                break
+            out.append(c.clone())
+        return out
+
+    def _feasible(self, a: int, delay: int, prefixes: list["SubwaySim"], follow: bool = True) -> bool:
+        """`delay` tık bekleyip `a` yapmak (gerekirse sonra tek bir ek eylemle) hayatta tutar mı?
+
+        * Plan, eylemden sonra POST_TICKS boyunca denetlenir. Ufuk eyleme göre sabittir;
+          böylece karar zamanla tutarlıdır (t anında d gecikmeyle uygun olan, t+1 anında
+          d-1 gecikmeyle de uygundur). Kayan ufuk kullanmak uzmanın "beklerim" deyip sonra
+          hiçbir şey yapamamasına yol açıyordu.
+        * `a` GEREKLİ olmalı: aynı plan `a` yerine NOOP ile de kurtarıyorsa sayılmaz
+          (yoksa "YUKARI, sonra SOL" gibi işe yaramayan ilk eylemler üretilir).
+        """
+        if delay >= len(prefixes):
+            return False  # o ana kadar zaten ölünüyor
+        c = prefixes[delay]
+        h = self.POST_TICKS
+        for tail in (self._TAILS if follow else self._TAILS[:1]):
+            if c._survive([a] + tail, h) >= h and c._survive([NOOP] + tail, h) < h:
+                return True
+        return False
+
     def expert(self, skill: float = 0.97) -> int:
-        """Oyunun iç durumunu görüp ileriye doğru arama yaparak oynayan uzman ('insan')."""
+        """Oyunun iç durumunu görüp ileriye doğru arama yaparak oynayan uzman ('insan').
+
+        Kural (insana benzer, görüntüden öğrenilebilir):
+          1. Hiçbir şey yapmamak ufuk boyunca güvenliyse NOOP.
+          2. Gerekli bir eylem MARGIN tık veya daha SONRA yapıldığında da yetiyorsa bekle.
+             Böylece eylem, mümkün olan son andan ~MARGIN tık önce yapılır; ajan biraz
+             geç kalsa da hayatta kalır (zamanlama toleransı).
+          3. Şimdi yapılınca kurtaran gerekli bir eylem varsa onu yap (ek eylem
+             gerektirmeyen tercih edilir).
+          4. Yoksa ama daha sonra kurtaran bir eylem varsa bekle (ör. yan şeritteki
+             tren geçince şerit değiştir).
+        Eski sürümde 2. adım yalnızca tek bir gecikme için bakıyordu ve ilk eylemin
+        gerekli olup olmadığı denetlenmiyordu: uzman tehlike anında YUKARI/AŞAĞI/SOL/SAĞ
+        arasında her tık gidip geliyordu (titreme). Model bu titremeyi öğreniyor, tehlikeye
+        verilen İLK tepkiyi öğrenemiyordu (kapalı döngüde ajan hiç eylem yapmıyordu).
+        """
         if self.state != PLAYING:
             return NOOP
         horizon = 26
-        base = self._survive([], horizon)
-        if base >= horizon:
+        if self._survive([], horizon) >= horizon:
             return NOOP
         if self.erng.random() > skill:
             return NOOP  # dalgınlık / hata (ayrı RNG: oyunun engel dizisini değiştirmesin)
-        best_a, best_v = NOOP, base
-        # Etkisiz eylemleri hiç deneme (en soldayken SOL, havadayken YUKARI...):
-        # aksi halde uzman anlamsız swipe'lar üretir ve model bu gürültüyü taklit eder.
-        useful = [a for a in (LEFT, RIGHT, UP, DOWN) if self.effective(a)]
-        for a0 in useful + [NOOP]:
-            for gap in (3, 6):
-                for a1 in (NOOP, LEFT, RIGHT, UP, DOWN):
-                    plan = [a0] + [NOOP] * (gap - 1) + [a1]
-                    v = self._survive(plan, horizon)
-                    if v > best_v or (v == best_v and a0 == NOOP and best_a != NOOP and v == horizon):
-                        best_a, best_v = a0, v
-                    if best_v >= horizon and best_a == a0:
-                        break
-                if best_v >= horizon and best_a == a0:
-                    break
-            if best_v >= horizon and best_a != NOOP:
-                break
-        # NOOP şimdilik güvenliyse (sonraki tıkta eylem yetiyorsa) bekle -> insan gibi son anda
-        if best_a != NOOP:
-            wait_ok = any(self._survive([NOOP] * 2 + [a1], horizon) >= horizon for a1 in (LEFT, RIGHT, UP, DOWN))
-            if wait_ok and best_a in (UP, DOWN):
-                return NOOP
+        acts = (LEFT, RIGHT, UP, DOWN)
+        last_d = horizon - 4
+        P = self._noop_prefixes(last_d)
+        # 2) sonra da yapılabilir mi? (önce ucuz: ek eylemsiz planlar)
+        for follow in (False, True):
+            for a in acts:
+                for d in range(self.MARGIN[a], last_d):
+                    if self._feasible(a, d, P, follow):
+                        return NOOP
+        # 3) şimdi
+        useful = [a for a in acts if self.effective(a)]
+        for follow in (False, True):
+            for a in useful:
+                if self._feasible(a, 0, P, follow):
+                    return a
+        # 4) biraz sonra
+        for a in acts:
+            for d in range(1, self.MARGIN[a]):
+                if self._feasible(a, d, P):
+                    return NOOP
+        # kurtuluş yok: en uzun hayatta kalanı seç
+        best_a, best_v = NOOP, self._survive([], horizon)
+        for a in useful:
+            v = self._survive([a], horizon)
+            if v > best_v:
+                best_a, best_v = a, v
         return best_a
 
     # --------------------------------------------------------------- çizim
