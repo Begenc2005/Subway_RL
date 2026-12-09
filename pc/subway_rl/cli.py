@@ -160,7 +160,8 @@ def cmd_train_bc(a, ws):
     out = a.out or str(ws.models / "policy_bc.pt")
     m = train(str(ws.sessions), out, epochs=a.epochs, batch=a.batch, lr=a.lr, init=a.init, cfg=cfg,
               workers=a.workers, flip=not a.no_flip, log_path=str(ws.results / "bc_log.json"),
-              max_steps_per_epoch=a.max_steps)
+              max_steps_per_epoch=a.max_steps, kind_weights={"dagger": a.dagger_weight},
+              time_balance=a.time_balance)
     print(json.dumps(m, indent=2))
 
 
@@ -193,7 +194,8 @@ def cmd_ppo(a, ws):
     init = a.init or str(ws.models / "policy_bc.pt")
     try:
         finetune(dev, init, str(ws.models / "policy_ppo.pt"), clf=_clf(ws), taps=_taps(a, ws), iters=a.iters,
-                 rollout_steps=a.rollout, lr=a.lr, kl_coef=a.kl, log_path=str(ws.results / "ppo_log.json"))
+                 rollout_steps=a.rollout, lr=a.lr, kl_coef=a.kl, temperature=a.temperature,
+                 log_path=str(ws.results / "ppo_log.json"))
     finally:
         dev.close()
 
@@ -259,6 +261,10 @@ def main(argv=None):
     s.add_argument("--workers", type=int, default=2)
     s.add_argument("--no-flip", action="store_true")
     s.add_argument("--max-steps", type=int, default=None)
+    s.add_argument("--dagger-weight", type=float, default=1.0,
+                   help="DAgger oturumlarının örnekleme ağırlığı (ör. 3: üç kat sık örneklenir)")
+    s.add_argument("--time-balance", type=float, default=0.0,
+                   help="0..1: bölüm içi zamana göre örnekleme dengesi (erken oyun anlarını öne çıkarır)")
     for name, h in (("play", "ajanı PC'den oynat / değerlendir"), ("dagger", "müdahaleli oynatma (DAgger verisi)")):
         s = sub.add_parser(name, help=h)
         s.add_argument("--model", default=None)
@@ -272,6 +278,8 @@ def main(argv=None):
     s.add_argument("--rollout", type=int, default=2048)
     s.add_argument("--lr", type=float, default=1e-5)
     s.add_argument("--kl", type=float, default=0.2)
+    s.add_argument("--temperature", type=float, default=0.5,
+                   help="örnekleme sıcaklığı; <1, dağıtılan deterministik karar kuralına daha yakın")
     s = sub.add_parser("export", help="ONNX'e aktar (telefon modu için)")
     s.add_argument("--model", default=None)
     s.add_argument("--min-conf", type=float, default=None)

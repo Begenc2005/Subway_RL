@@ -117,7 +117,7 @@ def finetune(dev, init: str, out: str, clf=None, taps: dict | None = None, iters
              rollout_steps: int = 2048, epochs: int = 4, minibatch: int = 256, lr: float = 1e-5,
              clip: float = 0.1, gamma: float = 0.98, lam: float = 0.95, ent_coef: float = 0.002,
              kl_coef: float = 0.2, vf_coef: float = 0.5, value_warmup_epochs: int = 8,
-             temperature: float = 1.0, reward_cfg: dict | None = None, device: str | None = None,
+             temperature: float = 0.5, reward_cfg: dict | None = None, device: str | None = None,
              log_path: str | None = None, seed: int = 0) -> list[dict]:
     torch.manual_seed(seed)
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")

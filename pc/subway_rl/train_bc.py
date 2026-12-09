@@ -11,7 +11,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, Subset
 
-from .constants import ACTIONS, DOWN, HIST, LEFT, N_ACTIONS, NOOP, RIGHT, UP
+from .constants import ACTIONS, CONTROL_HZ, DOWN, HIST, LEFT, N_ACTIONS, NOOP, RIGHT, UP
 from .dataset import LabelCfg, split
 from .models import PolicyNet, load_policy
 from .session import list_sessions
@@ -97,7 +97,19 @@ def metrics(probs: np.ndarray, y: np.ndarray, tol: int = 2, min_conf: float | No
 def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: float = 1e-3,
           init: str | None = None, cfg: LabelCfg | None = None, device: str | None = None,
           workers: int = 2, flip: bool = True, seed: int = 0, kinds=("demo", "dagger"),
-          max_steps_per_epoch: int | None = None, log_path: str | None = None, use_history: bool = False) -> dict:
+          max_steps_per_epoch: int | None = None, log_path: str | None = None, use_history: bool = False,
+          kind_weights: dict | None = None, time_balance: float = 0.0) -> dict:
+    """kind_weights: oturum türüne göre örnekleme ağırlığı, ör. {"dagger": 3.0}. DAgger verisi
+    gösterim verisine göre az olduğu için (ve tam da ajanın hata yaptığı durumları içerdiği
+    için) daha sık örneklenmesi yararlıdır. Sınıf ağırlıkları/kalibrasyon ağırlıklı sayımlarla
+    hesaplanır.
+
+    time_balance (0..1): bölüm içi zamana göre örnekleme dengesi. Uzun bölümler verinin çoğunu
+    yüksek hızlı (geç) oyun anlarından oluşturur; ajan ise önce oyunun başında hayatta kalmayı
+    öğrenmelidir (simülatörde BC ajanı erken oyunda zıplama/yuvarlanmayı ~0.5 sn erken yapıyordu:
+    düşük hızda engel mesafesi farklı anlama gelir). 10 sn'lik zaman dilimlerinin ağırlığı
+    (1/sıklık)^time_balance ile çarpılır; 0 = kapalı, 1 = tam eşitleme.
+    """
     torch.manual_seed(seed)
     np.random.seed(seed)
     cfg = cfg or LabelCfg()
@@ -109,9 +121,20 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
         print(f"[uyarı] durum etiketi olmayan oturumlar (hepsi PLAYING sayılacak): {missing}")
     full, tr, va = split(sessions, cfg)
     y_tr = np.array([full.label_of(k) for k in tr])
-    counts = np.bincount(y_tr, minlength=N_ACTIONS)
+    sw = np.ones(len(tr), np.float64)
+    if kind_weights:
+        sw *= np.array([kind_weights.get(sessions[si].kind, 1.0) for si in full.items[tr, 0]], np.float64)
+    if time_balance > 0:
+        t_s = (full.items[tr, 1] - full.items[tr, 2]) / CONTROL_HZ
+        bucket = np.minimum((t_s // 10).astype(int), 17)
+        freq = np.bincount(bucket, minlength=18).astype(np.float64)
+        sw *= (1.0 / np.maximum(freq[bucket], 1)) ** time_balance
+    if np.allclose(sw, sw[0]):
+        sw = None
+    counts = np.bincount(y_tr, minlength=N_ACTIONS) if sw is None else \
+        np.bincount(y_tr, weights=sw * len(sw) / sw.sum(), minlength=N_ACTIONS)
     print(f"[bc] {len(sessions)} oturum, eğitim {len(tr)} / doğrulama {len(va)} kare")
-    print("[bc] eylem sayıları:", dict(zip(ACTIONS, counts.tolist())))
+    print("[bc] eylem sayıları:", dict(zip(ACTIONS, np.round(counts).astype(int).tolist())))
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     w = 1.0 / np.sqrt(np.maximum(counts, 1).astype(np.float64))
     w = w / w[counts > 0].mean()
@@ -131,8 +154,12 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
         steps_per_epoch = min(steps_per_epoch, max_steps_per_epoch)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=epochs * steps_per_epoch, pct_start=0.15)
     pin = device == "cuda"
-    dl_tr = DataLoader(Subset(full, tr), batch, shuffle=True, num_workers=workers, drop_last=True,
-                       pin_memory=pin, persistent_workers=workers > 0)
+    sampler = None
+    if sw is not None:
+        from torch.utils.data import WeightedRandomSampler
+        sampler = WeightedRandomSampler(torch.as_tensor(sw), num_samples=len(tr), replacement=True)
+    dl_tr = DataLoader(Subset(full, tr), batch, shuffle=sampler is None, sampler=sampler, num_workers=workers,
+                       drop_last=True, pin_memory=pin, persistent_workers=workers > 0)
     dl_va = DataLoader(Subset(full, va), 256, shuffle=False, num_workers=workers, pin_memory=pin)
     scaler = torch.amp.GradScaler("cuda", enabled=device == "cuda")
     best, best_m = -1.0, {}
