@@ -9,7 +9,7 @@ Her mesaj şu biçimdedir: `tip (1 bayt) | uzunluk (uint32, big-endian) | yük`
 | Tip | Yük |
 |---|---|
 | `I` INFO | JSON: `screen_w, screen_h, obs_w, obs_h, protocol, gesture_service, models` (bağlanınca bir kez) |
-| `F` FRAME | `mono_ns:int64, wall_ms:int64, idx:int32, w:uint16, h:uint16, RGB baytları (h·w·3)` |
+| `F` FRAME | `mono_ns:int64, wall_ms:int64, idx:int32, w:uint16, h:uint16, RGB baytları (h·w·3)`. `mono_ns` karenin **yakalanma** anıdır (`Image.timestamp`, System.nanoTime tabanı; makul değilse gönderim anı), `wall_ms` aynı ana karşılık gelen duvar saatidir |
 | `K` ACK | Yüklenen dosyanın adı (ya da `ping`) |
 | `L` LOG | UTF-8 metin |
 

@@ -33,6 +33,10 @@ class FrameGrabber(
     private val vd: VirtualDisplay
     private val lock = Object()
     private var full: Bitmap? = null
+    private var fullNs = 0L
+    /** latestObs()'un döndürdüğü karenin yakalanma zamanı (System.nanoTime tabanı). */
+    @Volatile var lastObsNs = 0L
+        private set
     @Volatile var framesSeen = 0L
         private set
     @Volatile var stopped = false
@@ -65,6 +69,7 @@ class FrameGrabber(
                     }
                     plane.buffer.rewind()
                     b!!.copyPixelsFromBuffer(plane.buffer)
+                    fullNs = img.timestamp
                 }
                 framesSeen++
             } finally {
@@ -83,6 +88,7 @@ class FrameGrabber(
         synchronized(lock) {
             val b = full ?: return false
             smallCanvas.drawBitmap(b, src, dst, paint)
+            lastObsNs = fullNs
         }
         small.getPixels(pixels, 0, C.OBS_W, 0, 0, C.OBS_W, C.OBS_H)
         var j = 0

@@ -94,9 +94,17 @@ class BridgeServer(
                     val period = 1_000_000_000L / fps
                     next += period
                     if (grabber.latestObs(obs)) {
+                        // Zaman damgası = karenin YAKALANMA anı (gönderim anı değil): getevent
+                        // ile kaydedilen insan swipe'larının hangi kareye ait olduğu buna göre
+                        // belirlenir. Image.timestamp makul değilse gönderim anı kullanılır.
+                        // wall_ms aynı ana göre düzeltilir (PC'deki saat eşleme farkı için).
+                        val nowNs = System.nanoTime()
+                        val capNs = grabber.lastObsNs
+                        val age = nowNs - capNs
+                        val tNs = if (capNs > 0 && age in 0..500_000_000L) capNs else nowNs
                         buf.clear()
-                        buf.putLong(System.nanoTime())
-                        buf.putLong(System.currentTimeMillis())
+                        buf.putLong(tNs)
+                        buf.putLong(System.currentTimeMillis() - (nowNs - tNs) / 1_000_000)
                         buf.putInt(idx++)
                         buf.putShort(C.OBS_W.toShort())
                         buf.putShort(C.OBS_H.toShort())
