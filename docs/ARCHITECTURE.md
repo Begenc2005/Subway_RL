@@ -109,6 +109,7 @@ değerlendirme: 30 bölüm, seed 2024, deterministik karar kuralı):
 | BC (düzeltilmiş uzman) | 33.9 ± 31.5 | 28.7 | 140.7 |
 | BC + DAgger 1 tur | 29.5 ± 24.6 | 25.2 | 127.8 |
 | BC + DAgger 2 tur | 25.5 ± 15.0 | 25.0 | 54.9 |
+| + PPO (3 güncelleme, T=0.5, lr 2e-5) | 32.1 ± 28.7 | 24.1 | 125.4 |
 | Uzman (skill 0.99, aynı seed, 10 bölüm) | 67.4 | – | 119.4 |
 
 Ek bulgular:
@@ -121,6 +122,7 @@ Ek bulgular:
   Olası neden: müdahale edilmeyen ajan eylemleri doğru kabul edildiği için ajanın erken ama zararsız
   eylemleri pozitif etiket oluyor ve zamanlamayı kaydırıyor. Gerçek telefonda DAgger'ı değerlendirirken
   bu etki ölçülmeli (`LabelCfg(use_agent_events=False)` ile karşılaştırma önerilir).
+- PPO yalnızca 3 güncelleme (CPU süresi) çalıştı: 25.5 → 32.1 sn, istatistiksel olarak anlamlı değil.
 - PPO: dağıtılan kural deterministik (eşik + cooldown), PPO ise olasılıksal politikayı eğitir.
   T=1 örneklemede kalibre BC olasılıkları saniyede ~1 rastgele swipe üretir (oyunda ölümcül); bu yüzden
   varsayılan örnekleme sıcaklığı T=0.5 yapıldı ve log-olasılık/KL aynı sıcaklıkla hesaplanır.
