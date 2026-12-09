@@ -36,7 +36,7 @@ Ayrıntılar için: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Protokol: [d
 
 ### 1. Telefon uygulaması
 
-- `releases/SubwayRL-0.1.0.apk` dosyasını telefona kur (ya da `android/` klasörünü Android Studio ile derle).
+- `releases/SubwayRL-0.2.0.apk` dosyasını telefona kur (0.1.0 kuruluysa imza farklı olabilir: önce eski uygulamayı kaldır) (ya da `android/` klasörünü Android Studio ile derle).
 - Telefonda **Geliştirici seçenekleri → USB hata ayıklama** açık olmalı.
 - Uygulamayı aç ve şu iki izni ver:
   - **Erişilebilirlik servisi:** "SubwayRL Ajan". Ajanın swipe yapabilmesi için gerekli; ekran içeriğini okumaz.
@@ -158,7 +158,7 @@ python -m subway_rl report           # workspace/results/REPORT.md + grafikler
 Tüm boru hattı, aynı arayüze sahip bir mini Subway simülatöründe uçtan uca çalışır:
 
 ```bash
-python -m subway_rl sim-pipeline            # tam (GPU ile ~30-60 dk)
+python -m subway_rl sim-pipeline            # tam (GPU ile ~1 sa, 2 çekirdekli CPU ile ~5-6 sa)
 python -m subway_rl sim-pipeline --quick    # hızlı duman testi
 python -m subway_rl --sim play --episodes 5 # tek komutlar da --sim ile çalışır
 ```

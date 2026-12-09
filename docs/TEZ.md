@@ -24,7 +24,7 @@ Metrikler: bölüm süresi (ortalama, medyan, maksimum), olay-F1, swipe/sn, tele
 
 İstatistik: her koşul için en az 30 bölüm; ortalama ± standart sapma; Mann-Whitney U testi.
 
-Simülatör (`sim-pipeline`), yöntemin kontrollü ortamda doğrulanması için ayrı bir bölüm olarak kullanılabilir (uzman oyuncuya karşı, tekrar edilebilir).
+Simülatör (`sim-pipeline`), yöntemin kontrollü ortamda doğrulanması için ayrı bir bölüm olarak kullanılabilir (uzman oyuncuya karşı, tekrar edilebilir). İlk sonuçlar ve "gösterim kalitesi" bulgusu (titreyen uzman → ajan hiç eylem yapmıyor) için bkz. `ARCHITECTURE.md` → *Simülatör doğrulaması*. Bu bulgu E4'e "gösterim tutarlılığı" ablation'ı olarak eklenebilir.
 
 ## Bölüm taslağı
 1. Giriş: oyun yapay zekâsı, gerçek ortamda öğrenmenin zorlukları

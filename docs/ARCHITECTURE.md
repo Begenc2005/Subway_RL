@@ -75,3 +75,52 @@ Veri artırma: parlaklık/kontrast, ±4 piksel kaydırma, yatay ayna (SOL↔SAĞ
 
 ## Zamanlama
 Kontrol frekansı 20 Hz'dir. Telefon kareleri sabit hızda gönderir; PC her kareye bir karar verir. Uygulama modunda döngü telefonda 20 Hz'de çalışır.
+
+## Simülatör doğrulaması (kapalı döngü hata analizi)
+
+Çevrimdışı olay-F1 yüksek (~0.84) olduğu hâlde ajanın simülatörde ortalama ~5 sn yaşaması, sorunun
+eğitimde değil **gösterim verisinde** olduğunu gösterdi. Ajan simülatörde adım adım oynatılıp her adımda
+uzmanın (`sim.expert(1.0)`) önerisiyle karşılaştırıldığında (kapalı döngü teşhisi) ajanın tehlike anında
+**hiç eylem yapmadığı** görüldü. Aynı model uzmanın kendi yörüngesinde ise eylemleri iyi tahmin ediyordu.
+
+Neden: eski simülatör uzmanı tehlike anında her tık YUKARI/AŞAĞI/SOL/SAĞ arasında gidip geliyordu
+(eylemlerin ~%30'u art arda zıt eylemdi; yuvarlanma zıplamayı iptal ettiği için yine de hayatta
+kalıyordu). Etiketlerin çoğu bu titreme zincirlerinin içindeydi; model "yuvarlanıyorsam zıpla,
+havadaysam yuvarlan" örüntüsünü öğrendi, zincirin **ilk** eylemini (tehlikeye ilk tepki) öğrenemedi.
+Kapalı döngüde zincir hiç başlamadığı için ajan hiçbir şey yapmadı. Bu, taklit öğrenmede "gösterim
+kalitesinin" önemini gösteren bir bulgudur; gerçek insan verisinde de tutarsız/gereksiz swipe'lar
+benzer etki yapar.
+
+Düzeltilmiş uzman (`sim.py`):
+1. Hiçbir şey yapmamak güvenliyse NOOP.
+2. Eylem **gerekli** olmalı: aynı plan o eylem yerine NOOP ile de kurtarıyorsa sayılmaz.
+3. Gerekli eylem `MARGIN` tık (şerit: 8, zıplama/yuvarlanma: 3) veya daha sonra yapılabiliyorsa
+   beklenir; böylece eylem "son mümkün andan" bir pay önce yapılır ve öğrenen ajana zamanlama
+   toleransı kalır.
+4. Plan ufku eyleme göre sabittir (kayan ufuk, uzmanın "sonra yaparım" deyip sonra hiçbir şey
+   yapamamasına yol açıyordu).
+
+Sonuçlar (2 çekirdekli CPU, 16×12000 kare uzman verisi = ~2.7 sa oyun, 7 dönem × 400 adım BC;
+değerlendirme: 30 bölüm, seed 2024, deterministik karar kuralı):
+
+| Politika | Ort. süre (sn) | Medyan | Maks |
+|---|---|---|---|
+| Eski uzmanın verisiyle BC (önceki gece) | ~5.5 | – | – |
+| BC (düzeltilmiş uzman) | 33.9 ± 31.5 | 28.7 | 140.7 |
+| BC + DAgger 1 tur | 29.5 ± 24.6 | 25.2 | 127.8 |
+| BC + DAgger 2 tur | 25.5 ± 15.0 | 25.0 | 54.9 |
+| Uzman (skill 0.99, aynı seed, 10 bölüm) | 67.4 | – | 119.4 |
+
+Ek bulgular:
+- Karar eşiği: `min_conf` 0.2 / 0.35 / 0.5 → 14.6 / 14.1 / 7.1 sn (seed 999). Yüksek eşik eylemleri
+  kaçırtıyor; doğrulamada seçilen düşük eşik doğru.
+- Zamanlama (açık döngü, uzman yörüngesi): doğru tetiklenen eylemlerin çoğu uzmanla aynı karede veya
+  1 kare önce (ort. −0.6 kare). Hataların ana kaynağı zamanlama değil, ~%18 **yanlış eylem türü**
+  (ör. SAĞ yerine SOL) ve çift şerit değişimi gibi seyrek durumlar.
+- DAgger (müdahaleli) bu bütçede anlamlı iyileşme getirmedi (farklar standart hata ~5 sn içinde).
+  Olası neden: müdahale edilmeyen ajan eylemleri doğru kabul edildiği için ajanın erken ama zararsız
+  eylemleri pozitif etiket oluyor ve zamanlamayı kaydırıyor. Gerçek telefonda DAgger'ı değerlendirirken
+  bu etki ölçülmeli (`LabelCfg(use_agent_events=False)` ile karşılaştırma önerilir).
+- PPO: dağıtılan kural deterministik (eşik + cooldown), PPO ise olasılıksal politikayı eğitir.
+  T=1 örneklemede kalibre BC olasılıkları saniyede ~1 rastgele swipe üretir (oyunda ölümcül); bu yüzden
+  varsayılan örnekleme sıcaklığı T=0.5 yapıldı ve log-olasılık/KL aynı sıcaklıkla hesaplanır.
