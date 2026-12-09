@@ -69,9 +69,11 @@ def collect_episode(dev, net, clf, tracker, restarter, clock, device, temperatur
         hv[np.arange(HIST), hist] = 1
         with torch.no_grad():
             logits, v = net(fx, torch.from_numpy(hv.reshape(1, -1)).to(device))
-            dist = torch.distributions.Categorical(logits=logits[0] / temperature)
-            a = int(dist.sample())
-            lp = float(torch.log_softmax(logits[0], -1)[a])
+            # Örnekleme ve log-olasılık AYNI dağılımdan (sıcaklıklı) olmalı; aksi halde
+            # PPO'nun önem oranı (ratio) T != 1 iken yanlış hesaplanır.
+            lsm = torch.log_softmax(logits[0] / temperature, -1)
+            a = int(torch.distributions.Categorical(logits=lsm).sample())
+            lp = float(lsm[a])
         ep.frames.append(fr.image)
         ep.actions.append(a)
         ep.logp.append(lp)
@@ -196,13 +198,13 @@ def finetune(dev, init: str, out: str, clf=None, taps: dict | None = None, iters
                     loss = vf_coef * vloss
                     pl = kl = en = cf = torch.zeros(())
                 else:
-                    lsm = torch.log_softmax(logits, -1)
+                    lsm = torch.log_softmax(logits / temperature, -1)
                     nlp = lsm.gather(1, A[idx].to(device)[:, None]).squeeze(1)
                     ratio = torch.exp(nlp - LP[idx].to(device))
                     adv_b = ADV[idx].to(device)
                     pl = -torch.min(ratio * adv_b, ratio.clamp(1 - clip, 1 + clip) * adv_b).mean()
                     with torch.no_grad():
-                        ref_lsm = torch.log_softmax(ref(fr, hi)[0], -1)
+                        ref_lsm = torch.log_softmax(ref(fr, hi)[0] / temperature, -1)
                     p = lsm.exp()
                     kl = (p * (lsm - ref_lsm)).sum(-1).mean()
                     en = -(p * lsm).sum(-1).mean()
