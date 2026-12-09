@@ -22,6 +22,7 @@ LINE_RE = re.compile(r"\[\s*(\d+)\.(\d+)\]\s+(?:(\S+):\s+)?(\S+)\s+(\S+)\s+(\S+)
 class HumanAction:
     t_ns: int        # getevent zaman damgası (ns), saat türü sonradan eşlenir
     action: int
+    host_t: float | None = None  # PC'ye varış anı (time.monotonic), saat kestirimi için
 
 
 class SwipeDetector:
@@ -147,7 +148,10 @@ class GeteventReader:
         for line in self.proc.stdout:
             with self.lock:
                 self.parser.feed(line)
-                self.events.extend(self.parser.det.pop())
+                now = time.monotonic()
+                for ev in self.parser.det.pop():
+                    ev.host_t = now
+                    self.events.append(ev)
         self.alive = False
 
     def pop(self) -> list[HumanAction]:
@@ -180,15 +184,27 @@ class ClockMapper:
     def update(self, mono_ns: int, wall_ms: int):
         self.mono_ns, self.wall_ms, self.host_t = mono_ns, wall_ms, time.monotonic()
 
-    def to_mono(self, t_ns: int) -> int | None:
+    def to_mono(self, t_ns: int, arrival_host_t: float | None = None) -> int | None:
         if self.mono_ns is None:
             return None
         if self.mode is None:
             dm = abs(t_ns - self.mono_ns)
             dw = abs(t_ns - self.wall_ms * 1_000_000)
-            if min(dm, dw) > 20e9:
-                return None
-            self.mode = "mono" if dm < dw else "wall"
+            if min(dm, dw) <= 20e9:
+                self.mode = "mono" if dm < dw else "wall"
+            else:
+                # Ne MONOTONIC ne REALTIME (ör. CLOCK_BOOTTIME: derin uykudan sonra MONOTONIC'ten
+                # saatlerce ileride). Eskiden bu durumda olaylar sessizce hiç eşlenmiyor ve TÜM
+                # swipe'lar kayboluyordu. Şimdi sabit fark, olayın PC'ye varış anından kestirilir
+                # (doğruluk ~adb gecikmesi, birkaç on ms) ve kullanıcı uyarılır.
+                host = arrival_host_t if arrival_host_t is not None else time.monotonic()
+                phone_now = self.mono_ns + int((host - self.host_t) * 1e9)
+                self.est_offset = t_ns - phone_now
+                self.mode = "est"
+                print(f"[uyarı] getevent saati MONOTONIC/REALTIME değil; fark kestirildi "
+                      f"({self.est_offset / 1e9:.1f} sn). Etiket zamanlaması ±30 ms sapabilir.")
         if self.mode == "mono":
             return t_ns
+        if self.mode == "est":
+            return t_ns - self.est_offset
         return t_ns - (self.wall_ms * 1_000_000 - self.mono_ns)

@@ -162,7 +162,7 @@ class AppDevice(Device):
         pend = self._unmapped + self.reader.pop()
         self._unmapped = []
         for ev in pend:
-            m = self.clock.to_mono(ev.t_ns)
+            m = self.clock.to_mono(ev.t_ns, ev.host_t)
             if m is None:
                 self._unmapped.append(ev)
             else:
