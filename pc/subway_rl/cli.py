@@ -21,6 +21,7 @@ class WS:
         self.exports = self.root / "export"
         self.results = self.root / "results"
         self.taps = self.root / "taps.json"
+        self.swipe = self.root / "swipe.json"   # calibrate ile bulunan swipe geometrisi
         for p in (self.sessions, self.states, self.models, self.exports, self.results):
             p.mkdir(parents=True, exist_ok=True)
 
@@ -37,7 +38,18 @@ def _dev(a, human=None, auto_restart=False):
     from .sim import SimDevice
     if a.sim:
         return SimDevice(seed=a.seed, human=human, auto_restart=auto_restart)
-    return AppDevice(host=a.host, port=a.port, serial=a.serial, use_adb=not a.no_adb)
+    dev = AppDevice(host=a.host, port=a.port, serial=a.serial, use_adb=not a.no_adb)
+    sw = _swipe(WS(a.ws))
+    if sw:
+        dev.configure(sw)  # kalibre edilmiş swipe geometrisi öğrenme modunda da kullanılır
+    return dev
+
+
+SWIPE_DEFAULT = {"swipe_cx": 0.5, "swipe_cy": 0.55, "swipe_dx": 0.22, "swipe_dy": 0.12, "swipe_ms": 50}
+
+
+def _swipe(ws) -> dict:
+    return json.loads(ws.swipe.read_text()) if ws.swipe.exists() else {}
 
 
 def _taps(a, ws):
@@ -91,6 +103,16 @@ def cmd_doctor(a, ws):
             dev.next_frame()
             n += 1
         print(f"kare hızı: {n / 3:.1f} fps (hedef 20)")
+        lat = dev.measure_latency()
+        if lat.get("ok"):
+            print(f"gecikme: USB gidiş-dönüş {lat['rtt_ms']} ms, kare yaşı (yakalama -> PC) medyan "
+                  f"{lat['frame_age_ms_median']} ms, %90 {lat['frame_age_ms_p90']} ms")
+            if lat["frame_age_ms_median"] > 120:
+                print("  UYARI: kare gecikmesi yüksek. USB 3 kablo/port deneyin, Wi-Fi yerine USB kullanın.")
+        else:
+            print("gecikme:", lat.get("note"))
+        if not _swipe(ws):
+            print("not: swipe kalibrasyonu yapılmamış (varsayılan geometri). Önerilen: python -m subway_rl calibrate")
         dev.close()
     except Exception as e:
         ok = False
@@ -204,7 +226,91 @@ def cmd_export(a, ws):
     from .export import export_all
     from .states import load_taps
     export_all(a.model or str(ws.policy), str(ws.models / "state.pt"), load_taps(ws.taps), str(ws.exports),
-               min_conf=a.min_conf, cooldown_steps=a.cooldown)
+               min_conf=a.min_conf, cooldown_steps=a.cooldown, swipe=_swipe(ws))
+
+
+def cmd_calibrate(a, ws):
+    """Ajanın swipe'larının oyunda algılandığını doğrular ve geometriyi ayarlar."""
+    from .constants import ACTIONS, DOWN, HOVER, LEFT, RIGHT, UP
+    from .viewer import Viewer
+    cfg = {**SWIPE_DEFAULT, **_swipe(ws)}
+    dev = _dev(a)
+    dev.configure(cfg)
+    keys = {ord("a"): LEFT, ord("d"): RIGHT, ord("w"): UP, ord("s"): DOWN, ord("h"): HOVER}
+    print("Oyunu başlatın. Pencerede:\n"
+          "  a/d/w/s/h : SOL/SAĞ/YUKARI/AŞAĞI/KAYKAY gönder\n"
+          "  t         : otomatik test (SOL, SAĞ, YUKARI, AŞAĞI, 1.5 sn arayla, döngü)\n"
+          "  + / -     : swipe uzunluğu (dx/dy) %10 artır/azalt\n"
+          "  ] / [     : swipe süresi +10/-10 ms\n"
+          "  p         : kaydet (workspace/swipe.json)     q: çık\n"
+          "Her swipe'ta karakter TEK şerit kaymalı / bir kez zıplamalı. Kaymıyorsa uzunluğu artırın,\n"
+          "iki şerit kayıyorsa azaltın. Ayar sonraki export/deploy ile uygulama moduna da geçer.")
+    v = Viewer("Kalibrasyon")
+    auto, k_auto, t_last = False, 0, 0.0
+    seq = [LEFT, RIGHT, UP, DOWN]
+    try:
+        while True:
+            fr = dev.next_frame()
+            k = v.show(fr.image, [f"dx={cfg['swipe_dx']:.3f} dy={cfg['swipe_dy']:.3f} ms={cfg['swipe_ms']}",
+                                  "OTOMATIK TEST" if auto else "a/d/w/s/h  t  +/-  [/]  p  q"])
+            if k == ord("q"):
+                break
+            if k in keys:
+                dev.act(keys[k])
+                print("gönderildi:", ACTIONS[keys[k]])
+            elif k == ord("t"):
+                auto = not auto
+            elif k in (ord("+"), ord("=")):
+                cfg["swipe_dx"] = round(min(0.6, cfg["swipe_dx"] * 1.1), 4)
+                cfg["swipe_dy"] = round(min(0.4, cfg["swipe_dy"] * 1.1), 4)
+                dev.configure(cfg)
+            elif k == ord("-"):
+                cfg["swipe_dx"] = round(max(0.03, cfg["swipe_dx"] / 1.1), 4)
+                cfg["swipe_dy"] = round(max(0.02, cfg["swipe_dy"] / 1.1), 4)
+                dev.configure(cfg)
+            elif k == ord("]"):
+                cfg["swipe_ms"] = min(300, cfg["swipe_ms"] + 10)
+                dev.configure(cfg)
+            elif k == ord("["):
+                cfg["swipe_ms"] = max(10, cfg["swipe_ms"] - 10)
+                dev.configure(cfg)
+            elif k == ord("p"):
+                ws.swipe.write_text(json.dumps(cfg, indent=2))
+                print("kaydedildi:", ws.swipe, cfg)
+            if auto and time.time() - t_last > 1.5:
+                a_ = seq[k_auto % len(seq)]
+                dev.act(a_)
+                print("otomatik:", ACTIONS[a_])
+                k_auto += 1
+                t_last = time.time()
+            for x, y, _ in v.pop_clicks():
+                dev.tap(x, y)
+    finally:
+        dev.close()
+
+
+def cmd_phone_stats(a, ws):
+    """Uygulama modunda telefonun kaydettiği bölüm sürelerini çeker ve özetler."""
+    import csv
+    import subprocess
+    from . import adb
+    out = ws.results / "phone_episodes.csv"
+    src = "/sdcard/Android/data/com.subwayrl.agent/files/episodes.csv"
+    cmd = [adb.adb_path()] + (["-s", a.serial] if a.serial else []) + ["pull", src, str(out)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"Dosya alınamadı ({r.stderr.strip()}). Uygulama modunda en az bir bölüm oynandı mı?")
+    rows = list(csv.DictReader(open(out)))
+    if a.since:
+        rows = [r_ for r_ in rows if r_["time"] >= a.since]
+    import numpy as np
+    s = np.array([float(r_["seconds"]) for r_ in rows]) if rows else np.zeros(0)
+    if not len(s):
+        sys.exit("kayıt yok")
+    print(f"{len(s)} bölüm: ort {s.mean():.1f} sn, medyan {np.median(s):.1f}, maks {s.max():.1f}, "
+          f"çıkarım ~{np.mean([float(r_['infer_ms']) for r_ in rows]):.0f} ms, "
+          f"karar gecikmesi ~{np.mean([float(r_['decision_latency_ms']) for r_ in rows]):.0f} ms")
+    print("->", out)
 
 
 def cmd_deploy(a, ws):
@@ -285,6 +391,9 @@ def main(argv=None):
     s.add_argument("--min-conf", type=float, default=None)
     s.add_argument("--cooldown", type=int, default=3)
     sub.add_parser("deploy", help="aktarılan modelleri telefona yükle")
+    sub.add_parser("calibrate", help="ajanın swipe'larını oyunda test et / ayarla")
+    s = sub.add_parser("phone-stats", help="uygulama modunun bölüm kayıtlarını telefondan çek")
+    s.add_argument("--since", default=None, help="bu zamandan sonraki bölümler, ör. '2026-12-10 18:00'")
     sub.add_parser("report", help="sonuç grafikleri / tablo")
     s = sub.add_parser("sim-pipeline", help="tüm boru hattını simülatörde uçtan uca çalıştır")
     s.add_argument("--quick", action="store_true")
@@ -295,7 +404,8 @@ def main(argv=None):
         "doctor": cmd_doctor, "view": cmd_view, "collect-states": cmd_collect_states,
         "train-states": cmd_train_states, "record": cmd_record, "label": cmd_label,
         "train-bc": cmd_train_bc, "play": cmd_play, "dagger": lambda a, ws: cmd_play(a, ws, True),
-        "ppo": cmd_ppo, "export": cmd_export, "deploy": cmd_deploy, "report": cmd_report,
+        "ppo": cmd_ppo, "export": cmd_export, "deploy": cmd_deploy,
+        "calibrate": cmd_calibrate, "phone-stats": cmd_phone_stats, "report": cmd_report,
         "sim-pipeline": cmd_sim_pipeline,
     }[a.cmd]
     fn(a, ws)

@@ -45,6 +45,20 @@ class AgentRunner(
     var bestSec = 0.0; private set
     var lastSec = 0.0; private set
 
+    /**
+     * Bölüm kaydı (tez deneyi E5 için): Android/data/com.subwayrl.agent/files/episodes.csv
+     * PC'de: python -m subway_rl phone-stats
+     */
+    private fun logEpisode(sec: Double, actions: Int, inferMs: Double, latMs: Double) {
+        try {
+            val f = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "episodes.csv")
+            if (!f.exists()) f.writeText("time,seconds,actions,infer_ms,decision_latency_ms,model_time\n")
+            val ts = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+            val mt = File(ModelStore.dir(ctx), "policy.onnx").lastModified()
+            f.appendText("%s,%.2f,%d,%.1f,%.1f,%d\n".format(java.util.Locale.US, ts, sec, actions, inferMs, latMs, mt))
+        } catch (_: Exception) {}
+    }
+
     fun load() {
         val d = ModelStore.dir(ctx)
         val opts = OrtSession.SessionOptions().apply {
@@ -61,6 +75,14 @@ class AgentRunner(
         tapIntervalMs = m.optLong("tap_interval_ms", 1200)
         tapFirstDelayMs = m.optLong("tap_first_delay_ms", 800)
         hz = m.optInt("control_hz", C.CONTROL_HZ)
+        // Kalibrasyonla bulunan swipe geometrisi (PC: python -m subway_rl calibrate)
+        m.optJSONObject("swipe")?.let { sw ->
+            if (sw.has("swipe_cx")) GestureService.swipeCx = sw.getDouble("swipe_cx").toFloat()
+            if (sw.has("swipe_cy")) GestureService.swipeCy = sw.getDouble("swipe_cy").toFloat()
+            if (sw.has("swipe_dx")) GestureService.swipeDx = sw.getDouble("swipe_dx").toFloat()
+            if (sw.has("swipe_dy")) GestureService.swipeDy = sw.getDouble("swipe_dy").toFloat()
+            if (sw.has("swipe_ms")) GestureService.swipeMs = sw.getLong("swipe_ms")
+        }
         taps.clear()
         m.optJSONObject("taps")?.let { t ->
             for (k in t.keys()) {
@@ -108,6 +130,8 @@ class AgentRunner(
         var lastTap = 0L
         var tapK = 0
         var inferMs = 0.0
+        var latMs = 0.0      // kare yakalanması -> swipe gönderimi (karar gecikmesi)
+        var epActions = 0
         var next = System.nanoTime()
 
         while (running) {
@@ -134,7 +158,7 @@ class AgentRunner(
 
                 if (st == C.PLAYING) {
                     if (epStart == 0L) {
-                        epStart = now; stackFilled = false
+                        epStart = now; stackFilled = false; epActions = 0
                         hist.fill(C.NOOP); lastA = C.NOOP; since = 999
                     }
                     // 2) kare yığını
@@ -160,7 +184,12 @@ class AgentRunner(
                     for (i in 2 until C.N_ACTIONS) if (probs[i] > probs[a]) a = i
                     if (probs[a] < minConf) a = C.NOOP
                     if (a != C.NOOP && a == lastA && since < cooldown) a = C.NOOP
-                    if (a != C.NOOP) GestureService.instance?.perform(a)
+                    if (a != C.NOOP) {
+                        GestureService.instance?.perform(a)
+                        epActions++
+                    }
+                    val capNs = grabber.lastObsNs
+                    if (capNs > 0) latMs = 0.9 * latMs + 0.1 * (System.nanoTime() - capNs) / 1e6
                     for (i in 0 until C.HIST - 1) hist[i] = hist[i + 1]
                     hist[C.HIST - 1] = a
                     if (a != C.NOOP) { lastA = a; since = 0 } else since++
@@ -169,6 +198,7 @@ class AgentRunner(
                         lastSec = (now - epStart) / 1000.0
                         if (lastSec > bestSec) bestSec = lastSec
                         episodes++
+                        logEpisode(lastSec, epActions, inferMs, latMs)
                         epStart = 0L
                     }
                     // 4) otomatik yeniden başlatma
@@ -182,7 +212,7 @@ class AgentRunner(
                     }
                 }
                 val cur = if (epStart != 0L) (now - epStart) / 1000.0 else 0.0
-                onStatus("${C.STATES[st]} | %.1fs | bölüm %d | en iyi %.1fs | %.0fms".format(cur, episodes, bestSec, inferMs))
+                onStatus("${C.STATES[st]} | %.1fs | bölüm %d | en iyi %.1fs | çıkarım %.0fms, gecikme %.0fms".format(cur, episodes, bestSec, inferMs, latMs))
             } catch (e: InterruptedException) {
                 break
             } catch (e: Exception) {

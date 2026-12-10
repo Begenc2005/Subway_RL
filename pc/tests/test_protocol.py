@@ -45,6 +45,8 @@ def fake_phone(srv, got):
             t, n = struct.unpack(">BI", hdr)
             payload = s.recv(n, socket.MSG_WAITALL) if n else b""
             got.append((t, payload))
+            if t == P.MSG_PING:
+                send(P.MSG_ACK, f"ping:{time.monotonic_ns()}".encode())
             if t == P.MSG_MODEL:
                 nl = struct.unpack(">H", payload[:2])[0]
                 send(P.MSG_ACK, payload[2:2 + nl])
@@ -74,4 +76,6 @@ def test_app_device_roundtrip():
     assert act == bytes([3])
     tap = [p for t, p in got if t == P.MSG_TAP][0]
     assert struct.unpack(">ff", tap) == (0.25, 0.75)
+    lat = dev.measure_latency(n=5)
+    assert lat["ok"] and 0 <= lat["frame_age_ms_median"] < 200, lat
     dev.close()

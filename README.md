@@ -61,7 +61,17 @@ Telefonda uygulamayı aç ve **"Öğrenme modunu başlat"** düğmesine bas. Ekr
 python -m subway_rl doctor
 ```
 
-`HER ŞEY HAZIR` ve yaklaşık 20 fps görmelisin.
+`HER ŞEY HAZIR`, yaklaşık 20 fps ve kare gecikmesi (yakalama → PC) görmelisin. USB ile tipik değer 20-60 ms'dir.
+
+### 4. Swipe kalibrasyonu (5 dk, bir kez)
+
+Ajanın gönderdiği swipe'ların oyunda doğru algılandığından emin ol:
+
+```bash
+python -m subway_rl calibrate
+```
+
+Oyunu başlat. Pencerede `a`/`d`/`w`/`s` tuşlarına basınca karakter **tek şerit** kaymalı ya da **bir kez** zıplamalı/eğilmeli. `t` ile otomatik test yapılır. Kaymıyorsa `+`, iki şerit kayıyorsa `-` tuşuna bas; `p` ile kaydet. Bu ayar sonraki `export`/`deploy` ile uygulama moduna da geçer.
 
 ---
 
@@ -112,7 +122,7 @@ python -m subway_rl label            # kayıtlara durum etiketi koy
 python -m subway_rl train-bc --epochs 30
 ```
 
-Önemli metrik **olay-F1**'dir (doğru swipe'ı ±2 kare içinde bulma oranı).
+Önemli metrik **olay-F1**'dir (doğru swipe'ı ±2 kare içinde bulma oranı). Eğitim yarıda kesilirse (elektrik, bilgisayar kapanması) aynı komutu tekrar çalıştır: her epoch sonunda kaydedilen durumdan devam eder.
 
 ### Adım 4: Ajanı test et (PC'den)
 
@@ -145,6 +155,13 @@ python -m subway_rl deploy           # telefon Öğrenme modundayken
 ```
 
 Sonra telefonda Öğrenme modunu durdur, **"Uygulama modunu başlat"** de, Subway Surfers'ı aç ve **"AI"** düğmesine dokun.
+
+Uygulama modu her bölümü telefona kaydeder (süre, swipe sayısı, çıkarım süresi, karar gecikmesi). Tez için bu sonuçları PC'ye çek:
+
+```bash
+python -m subway_rl phone-stats                       # tüm bölümler
+python -m subway_rl phone-stats --since "2026-12-10 18:00"
+```
 
 ### Sonuç raporu (tez için)
 
@@ -183,7 +200,8 @@ cd pc && pytest -q tests
 | Ajan swipe yapmıyor | Erişilebilirlik servisi kapanmış olabilir (bazı telefonlar pil tasarrufu için kapatır). Uygulamanın pil optimizasyonunu kapat. |
 | Ajan iki şerit birden kayıyor | `--cooldown 4` ya da `export --cooldown 4` dene. |
 | Ajan çok az swipe yapıyor | `play --min-conf 0.25` ile eşiği düşür; uygun değeri `export --min-conf` ile kaydet. |
-| Swipe oyunda algılanmıyor | Swipe geometrisi `GestureService` içinde; PC'den `CONFIG` ile `swipe_dx`/`swipe_ms` değiştirilebilir. |
+| Swipe oyunda algılanmıyor / iki şerit kayıyor | `python -m subway_rl calibrate` ile uzunluğu/süreyi ayarla, sonra `export` + `deploy`. |
+| `phone-stats` dosyayı alamıyor | Bazı Android 13+ telefonlarda `Android/data` klasörüne adb erişemez; dosya yolu: `Android/data/com.subwayrl.agent/files/episodes.csv`, telefondaki dosya yöneticisiyle de kopyalanabilir. |
 | APK güncellenmiyor ("uygulama yüklenmedi") | 0.3.0 öncesi bir sürüm kuruluysa imza farklıdır: eskisini bir kez kaldırıp yeniden kur. |
 
 ## Notlar

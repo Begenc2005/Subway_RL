@@ -42,7 +42,7 @@ def _verify(path, torch_fn, inputs):
 
 
 def export_all(policy_ckpt: str, state_ckpt: str, taps: dict, out_dir: str, min_conf: float | None = None,
-               cooldown_steps: int = 3) -> Path:
+               cooldown_steps: int = 3, swipe: dict | None = None) -> Path:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     export_policy(policy_ckpt, str(out / "policy.onnx"))
@@ -56,6 +56,7 @@ def export_all(policy_ckpt: str, state_ckpt: str, taps: dict, out_dir: str, min_
         "min_conf": min_conf, "cooldown_steps": cooldown_steps,
         "state_confirm": 4, "tap_interval_ms": 1200, "tap_first_delay_ms": 800,
         "taps": taps,
+        "swipe": swipe or {},
     }
     (out / "meta.json").write_text(json.dumps(meta, indent=2))
     print(f"[export] {out}/ (policy.onnx, state.onnx, meta.json) hazır. min_conf={min_conf}")

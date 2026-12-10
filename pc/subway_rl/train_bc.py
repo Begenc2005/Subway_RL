@@ -98,11 +98,16 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
           init: str | None = None, cfg: LabelCfg | None = None, device: str | None = None,
           workers: int = 2, flip: bool = True, seed: int = 0, kinds=("demo", "dagger"),
           max_steps_per_epoch: int | None = None, log_path: str | None = None, use_history: bool = False,
-          kind_weights: dict | None = None, time_balance: float = 0.0) -> dict:
+          kind_weights: dict | None = None, time_balance: float = 0.0, resume: bool = True,
+          snapshot_every: int = 0) -> dict:
     """kind_weights: oturum türüne göre örnekleme ağırlığı, ör. {"dagger": 3.0}. DAgger verisi
     gösterim verisine göre az olduğu için (ve tam da ajanın hata yaptığı durumları içerdiği
     için) daha sık örneklenmesi yararlıdır. Sınıf ağırlıkları/kalibrasyon ağırlıklı sayımlarla
     hesaplanır.
+
+    resume: her epoch sonunda `<out>.resume` dosyasına tam eğitim durumu (model, optimizer,
+    zamanlayıcı, epoch) yazılır. Eğitim yarıda kesilirse aynı komut kaldığı yerden devam eder.
+    Eğitim tamamlanınca dosya silinir.
 
     time_balance (0..1): bölüm içi zamana göre örnekleme dengesi. Uzun bölümler verinin çoğunu
     yüksek hızlı (geç) oyun anlarından oluşturur; ajan ise önce oyunun başında hayatta kalmayı
@@ -164,7 +169,22 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
     scaler = torch.amp.GradScaler("cuda", enabled=device == "cuda")
     best, best_m = -1.0, {}
     log = []
-    for ep in range(epochs):
+    start_ep = 0
+    rpath = Path(str(out) + ".resume")
+    if resume and rpath.exists():
+        st = torch.load(rpath, map_location=device, weights_only=False)
+        if st.get("epochs") == epochs and st.get("steps_per_epoch") == steps_per_epoch:
+            net.load_state_dict(st["model"])
+            opt.load_state_dict(st["opt"])
+            sched.load_state_dict(st["sched"])
+            scaler.load_state_dict(st["scaler"])
+            start_ep, best, best_m, log = st["epoch"], st["best"], st["best_m"], st["log"]
+            torch.set_rng_state(st["rng"])
+            np.random.set_state(st["np_rng"])
+            print(f"[bc] {rpath.name} bulundu: epoch {start_ep + 1}'den devam ediliyor")
+        else:
+            print("[bc] devam dosyası farklı ayarlarla oluşturulmuş, sıfırdan başlanıyor")
+    for ep in range(start_ep, epochs):
         net.train()
         net.logit_bias.zero_()
         t0, tot, nb = time.time(), 0.0, 0
@@ -197,6 +217,20 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
             Path(out).parent.mkdir(parents=True, exist_ok=True)
             torch.save({"model": net.state_dict(), "arch": arch, "metrics": m, "label_cfg": cfg.__dict__,
                         "class_weights": w.tolist()}, out)
+        if snapshot_every and (ep + 1) % snapshot_every == 0:
+            torch.save({"model": net.state_dict(), "arch": arch, "metrics": m, "label_cfg": cfg.__dict__,
+                        "class_weights": w.tolist()}, str(out).replace(".pt", f"_ep{ep + 1}.pt"))
+        if log_path:
+            Path(log_path).write_text(json.dumps(log, indent=2))
+        if resume:
+            tmp = Path(str(rpath) + ".tmp")
+            torch.save({"model": net.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                        "scaler": scaler.state_dict(), "epoch": ep + 1, "best": best, "best_m": best_m,
+                        "log": log, "epochs": epochs, "steps_per_epoch": steps_per_epoch,
+                        "rng": torch.get_rng_state(), "np_rng": np.random.get_state()}, tmp)
+            tmp.replace(rpath)
+    if resume and rpath.exists():
+        rpath.unlink()
     if log_path:
         Path(log_path).write_text(json.dumps(log, indent=2))
     print(f"[bc] en iyi olay-F1={best:.3f} -> {out}")

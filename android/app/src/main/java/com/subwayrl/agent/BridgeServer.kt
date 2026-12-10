@@ -147,7 +147,7 @@ class BridgeServer(
                         send(C.MSG_ACK, name.toByteArray())
                         onStatus("Model alındı: $name")
                     }
-                    C.MSG_PING -> send(C.MSG_ACK, "ping".toByteArray())
+                    C.MSG_PING -> send(C.MSG_ACK, "ping:${System.nanoTime()}".toByteArray())
                 }
             }
         } finally {

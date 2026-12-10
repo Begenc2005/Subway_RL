@@ -35,6 +35,7 @@ class Frame:
     mono_ns: int           # telefon System.nanoTime() (CLOCK_MONOTONIC)
     wall_ms: int           # telefon System.currentTimeMillis()
     idx: int               # telefonun kare sayacı
+    host_ns: int = 0       # PC'ye varış anı (time.monotonic_ns), gecikme ölçümü için
 
 
 def recv_exact(sock: socket.socket, n: int) -> bytes:

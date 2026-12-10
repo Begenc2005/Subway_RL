@@ -15,6 +15,8 @@ import socket
 import threading
 import time
 
+import numpy as np
+
 from . import protocol as P
 from .constants import CONTROL_HZ, DEFAULT_PORT
 
@@ -65,6 +67,7 @@ class AppDevice(Device):
         self.latest: P.Frame | None = None
         self.returned_idx = -1
         self.acks: list[str] = []
+        self._pong = None
         self.logs: list[str] = []
         self.closed = False
         self.info = {}
@@ -98,13 +101,18 @@ class AppDevice(Device):
                 t, payload = P.read_message(self.sock)
                 if t == P.MSG_FRAME:
                     fr = P.parse_frame(payload)
+                    fr.host_ns = time.monotonic_ns()
                     with self.cv:
                         self.latest = fr
                         self.cv.notify_all()
                 elif t == P.MSG_INFO:
                     self.info = json.loads(payload.decode())
                 elif t == P.MSG_ACK:
-                    self.acks.append(payload.decode())
+                    msg = payload.decode()
+                    if msg.startswith("ping"):
+                        self._pong = (time.monotonic_ns(), msg)
+                    else:
+                        self.acks.append(msg)
                 elif t == P.MSG_LOG:
                     msg = payload.decode(errors="replace")
                     self.logs.append(msg)
@@ -145,6 +153,39 @@ class AppDevice(Device):
 
     def configure(self, cfg: dict) -> None:
         self._send(P.MSG_CONFIG, P.encode_json(cfg))
+
+    def measure_latency(self, n: int = 30) -> dict:
+        """PING ile telefon saatini PC saatine eşler; kare gecikmesini (yakalama -> PC'ye varış) ölçer."""
+        offs, rtts = [], []
+        for _ in range(n):
+            self._pong = None
+            t0 = time.monotonic_ns()
+            self._send(P.MSG_PING)
+            while self._pong is None and time.monotonic_ns() - t0 < 2e9:
+                time.sleep(0.0005)
+            if self._pong is None or ":" not in self._pong[1]:
+                continue
+            t1 = self._pong[0]
+            phone = int(self._pong[1].split(":", 1)[1])
+            rtts.append(t1 - t0)
+            offs.append(phone - (t0 + t1) // 2)
+            time.sleep(0.02)
+        if not offs:
+            return {"ok": False, "note": "telefon uygulaması zaman damgalı PING desteklemiyor (APK >= 0.3.0 gerekli)"}
+        k = int(np.argmin(rtts))  # en küçük RTT en doğru eşlemeyi verir
+        off = offs[k]
+        ages = []
+        last = -1
+        t_end = time.time() + 3
+        while time.time() < t_end:
+            fr = self.next_frame()
+            if fr.idx != last:
+                ages.append((fr.host_ns + off - fr.mono_ns) / 1e6)
+                last = fr.idx
+        ages = np.array(ages)
+        return {"ok": True, "rtt_ms": round(float(np.median(rtts)) / 1e6, 1),
+                "frame_age_ms_median": round(float(np.median(ages)), 1),
+                "frame_age_ms_p90": round(float(np.percentile(ages, 90)), 1)}
 
     def upload(self, name: str, data: bytes, timeout: float = 30) -> None:
         self.acks.clear()
