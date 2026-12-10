@@ -166,11 +166,7 @@ python -m subway_rl --sim play --episodes 5 # tek komutlar da --sim ile çalış
 
 ## Yeni sürüm yayınlama
 
-```bash
-git tag v0.3.1 && git push origin v0.3.1
-```
-
-GitHub Actions APK'yı derler ve Releases sayfasına ekler (`.github/workflows/release.yml`).
+`android/app/build.gradle.kts` içinde `versionCode` ve `versionName` değerlerini yükselt, `.github/RELEASE_NOTES.md` dosyasını güncelle ve `main`'e push et. GitHub Actions APK'yı derler ve o sürüm için Releases sayfasına ekler (`.github/workflows/release.yml`). İstersen `git tag v0.3.1 && git push origin v0.3.1` de olur.
 
 ## Testler
 

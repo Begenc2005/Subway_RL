@@ -1,30 +1,71 @@
 name: Release
 
-# "v0.3.0" gibi bir etiket gönderildiğinde APK derlenir ve GitHub Releases sayfasına eklenir:
-#   git tag v0.3.0 && git push origin v0.3.0
+# APK'yı derleyip GitHub Releases sayfasına ekler.
+# Tetikleyiciler:
+#  - main'e push: android/app/build.gradle.kts içindeki versionName için henüz Release yoksa
+#    (ör. 0.3.0 -> v0.3.0) yeni Release oluşturulur. Yani sürüm yükseltmek yeterlidir.
+#  - "v*" etiketi gönderilmesi (git tag v0.3.1 && git push origin v0.3.1)
+#  - Elle çalıştırma (Actions sekmesi -> Release -> Run workflow)
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Sürümü belirle
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            VER=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts)
+            TAG="v$VER"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ver=${TAG#v}" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "$TAG için Release zaten var, atlanıyor."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-java@v4
+        if: steps.v.outputs.skip == 'false'
         with:
           distribution: temurin
           java-version: "17"
+
       - name: APK derle
+        if: steps.v.outputs.skip == 'false'
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+
       - name: Dosyayı adlandır
-        run: cp android/app/build/outputs/apk/release/app-release.apk "SubwayRL-${GITHUB_REF_NAME#v}.apk"
+        if: steps.v.outputs.skip == 'false'
+        run: cp android/app/build/outputs/apk/release/app-release.apk "SubwayRL-${{ steps.v.outputs.ver }}.apk"
+
       - uses: softprops/action-gh-release@v2
+        if: steps.v.outputs.skip == 'false'
         with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: SubwayRL ${{ steps.v.outputs.ver }}
+          body_path: .github/RELEASE_NOTES.md
           files: SubwayRL-*.apk
-          generate_release_notes: true
+          make_latest: true
