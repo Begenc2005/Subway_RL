@@ -164,7 +164,7 @@ def cmd_record(a, ws):
     dev = _dev(a, human="expert" if a.sim else None, auto_restart=a.sim)
     try:
         record_demo(dev, ws.sessions, minutes=a.minutes, max_frames=a.frames, show=not a.no_show,
-                    clf=_clf(ws, required=False))
+                    clf=_clf(ws, required=a.disturb > 0), disturb_s=a.disturb, seed=a.seed)
     finally:
         dev.close()
 
@@ -354,6 +354,8 @@ def main(argv=None):
     s = sub.add_parser("record", help="insan oyununu kaydet (taklit verisi)")
     s.add_argument("--minutes", type=float, default=15)
     s.add_argument("--frames", type=int, default=None)
+    s.add_argument("--disturb", type=float, default=0.0,
+                   help="DART bozucu: ortalama her N sn'de rastgele swipe enjekte et (0 = kapalı)")
     s = sub.add_parser("label", help="kayıtları durum modeliyle etiketle")
     s.add_argument("--force", action="store_true")
     s = sub.add_parser("train-bc", help="taklit öğrenme (BC) eğitimi")

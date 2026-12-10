@@ -51,16 +51,36 @@ class Clock:
 
 # --------------------------------------------------------------------- kayıt
 def record_demo(dev, root: str, minutes: float = 10, max_frames: int | None = None, show: bool = True,
-                clf: StateClassifier | None = None, kind: str = "demo", meta: dict | None = None) -> Session:
+                clf: StateClassifier | None = None, kind: str = "demo", meta: dict | None = None,
+                disturb_s: float = 0.0, seed: int = 0) -> Session:
+    """İnsan oyununu kaydeder.
+
+    disturb_s > 0 ise DART tarzı bozucu enjeksiyonu (Laskey ve ark. 2017): oyun sırasında ortalama
+    her disturb_s saniyede bir PC rastgele bir swipe gönderir, oyuncu hatayı düzeltir. Enjekte edilen
+    swipe'lar ETİKET OLMAZ (olay kaynağı "disturb"); sadece oyuncunun düzeltmesi öğrenilir. Böylece
+    gösterim verisi taklit öğrenmenin en zayıf olduğu "hatadan kurtulma" durumlarını da içerir.
+    Gerçek oyunda durum modeli (clf) gerekir: bozucu sadece PLAYING durumunda ve oyuncunun son
+    swipe'ından 1 sn sonra gönderilir.
+    """
     from .viewer import Viewer
-    m = {"device_info": dev.info, "control_hz": CONTROL_HZ, **(meta or {})}
+    from .constants import DOWN, LEFT, RIGHT, UP
+    rng = np.random.default_rng(seed)
+    m = {"device_info": dev.info, "control_hz": CONTROL_HZ, "disturb_s": disturb_s, **(meta or {})}
     if not dev.realtime:
         m["label_shift_ms"] = 0
     w = SessionWriter(root, kind, m)
     v = Viewer("Kayit - oynamaya baslayin (q: bitir)", enabled=show)
     t0 = time.time()
     counts = np.zeros(len(ACTIONS), int)
+    n_dist = 0
+    last_human_t = -1e18
+    next_dist = rng.exponential(disturb_s) if disturb_s > 0 else float("inf")
+    if disturb_s > 0 and clf is None:
+        print("[uyarı] bozucu enjeksiyonu için durum modeli gerekli (train-states); kapatıldı")
+        next_dist = float("inf")
     print(f"[kayıt] {w.dir}  -- telefonda normal şekilde oynayın. Bitirmek için pencerede 'q' veya Ctrl+C.")
+    if disturb_s > 0:
+        print(f"[kayıt] BOZUCU MODU: ortalama her {disturb_s:.0f} sn'de bir rastgele swipe gönderilecek; düzeltin.")
     try:
         while True:
             fr = dev.next_frame()
@@ -68,6 +88,15 @@ def record_demo(dev, root: str, minutes: float = 10, max_frames: int | None = No
             for t, a in dev.human_actions():
                 w.add_event(t, a, "human")
                 counts[a] += 1
+                last_human_t = fr.mono_ns
+            if next_dist != float("inf"):
+                next_dist -= 1.0 / CONTROL_HZ
+                if next_dist <= 0 and fr.mono_ns - last_human_t > 1e9 and clf.predict(fr.image) == PLAYING:
+                    a = int(rng.choice([LEFT, RIGHT, UP, DOWN]))
+                    dev.act(a)
+                    w.add_event(fr.mono_ns, a, "disturb")
+                    n_dist += 1
+                    next_dist = rng.exponential(disturb_s)
             if w.n % (CONTROL_HZ * 5) == 0:
                 w.flush()
             el = time.time() - t0 if dev.realtime else w.n / CONTROL_HZ
@@ -79,12 +108,12 @@ def record_demo(dev, root: str, minutes: float = 10, max_frames: int | None = No
         pass
     finally:
         v.close()
-        w.close({"duration_s": round(time.time() - t0, 1), "action_counts": counts.tolist()})
+        w.close({"duration_s": round(time.time() - t0, 1), "action_counts": counts.tolist(), "disturbances": n_dist})
     s = Session(w.dir)
     if clf is not None:
         from .states import label_sessions
         label_sessions([s], clf)
-    print(f"[kayıt] bitti: {w.n} kare, {int(counts.sum())} swipe")
+    print(f"[kayıt] bitti: {w.n} kare, {int(counts.sum())} swipe" + (f", {n_dist} bozucu" if n_dist else ""))
     return s
 
 
