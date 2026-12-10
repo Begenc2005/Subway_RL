@@ -178,7 +178,7 @@ def cmd_label(a, ws):
 def cmd_train_bc(a, ws):
     from .dataset import LabelCfg
     from .train_bc import train
-    cfg = LabelCfg(label_shift_ms=a.label_shift_ms, death_trim_s=a.death_trim_s)
+    cfg = LabelCfg(label_shift_ms=a.label_shift_ms, death_trim_s=a.death_trim_s, dagger_mode=a.dagger_mode)
     out = a.out or str(ws.models / "policy_bc.pt")
     m = train(str(ws.sessions), out, epochs=a.epochs, batch=a.batch, lr=a.lr, init=a.init, cfg=cfg,
               workers=a.workers, flip=not a.no_flip, log_path=str(ws.results / "bc_log.json"),
@@ -367,6 +367,8 @@ def main(argv=None):
     s.add_argument("--workers", type=int, default=2)
     s.add_argument("--no-flip", action="store_true")
     s.add_argument("--max-steps", type=int, default=None)
+    s.add_argument("--dagger-mode", choices=["all", "windows"], default="all",
+                   help="DAgger oturumlarında: all = tüm kareler, windows = sadece müdahale çevresi (HG-DAgger)")
     s.add_argument("--dagger-weight", type=float, default=1.0,
                    help="DAgger oturumlarının örnekleme ağırlığı (ör. 3: üç kat sık örneklenir)")
     s.add_argument("--time-balance", type=float, default=0.0,

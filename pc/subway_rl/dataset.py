@@ -28,6 +28,13 @@ class LabelCfg:
     death_trim_s: float = 0.5
     veto_s: float = 0.6
     use_agent_events: bool = True
+    # DAgger oturumlarında hangi kareler örnek olur:
+    #  "all"     : bölümün tüm kareleri (müdahale edilmeyen ajan eylemleri doğru sayılır)
+    #  "windows" : sadece insan müdahalelerinin çevresi [t - before, t + after] (HG-DAgger, Kelly 2019).
+    #              Ajanın kendi davranışı etiket olarak geri beslenmez.
+    dagger_mode: str = "all"
+    window_before_s: float = 1.0
+    window_after_s: float = 0.3
 
 
 def _assign(ts: np.ndarray, times: list[int], acts: list[int], shift_ns: int) -> np.ndarray:
@@ -97,6 +104,18 @@ class SessionLabels:
                 seg_start.append(a)
         self.idx = np.array(idx, np.int64)
         self.seg_start = np.array(seg_start, np.int64)
+        if s.kind == "dagger" and cfg.dagger_mode == "windows":
+            ht = np.array(sorted(t - shift for t, _ in human), np.int64)
+            if len(ht) == 0:
+                keep = np.zeros(len(self.idx), bool)
+            else:
+                tj = ts[self.idx]
+                k = np.searchsorted(ht, tj)
+                nxt = ht[np.minimum(k, len(ht) - 1)]      # sonraki müdahale
+                prv = ht[np.maximum(k - 1, 0)]            # önceki müdahale
+                keep = ((nxt >= tj) & (nxt - tj <= int(cfg.window_before_s * 1e9))) | \
+                       ((prv <= tj) & (tj - prv <= int(cfg.window_after_s * 1e9)))
+            self.idx, self.seg_start = self.idx[keep], self.seg_start[keep]
 
 
 class BCDataset(Dataset):

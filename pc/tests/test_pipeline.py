@@ -36,3 +36,23 @@ def test_end_to_end(tmp_path):
     img = np.zeros((160, 96, 3), np.uint8)
     _, p1 = agent.step(img)
     _, p2 = a2.step(img)
+
+
+def test_dagger_windows(tmp_path):
+    """HG-DAgger penceresi: sadece insan müdahalesi çevresindeki kareler örnek olur."""
+    import numpy as np
+    from subway_rl.dataset import SessionLabels
+    from subway_rl.session import Session, SessionWriter
+    w = SessionWriter(tmp_path, "dagger", {"label_shift_ms": 0})
+    img = np.zeros((160, 96, 3), np.uint8)
+    for i in range(200):  # 10 sn, 20 Hz
+        w.add_frame(img, i * 50_000_000)
+    w.add_event(100 * 50_000_000, 1, "human")     # 5. saniyede insan SOL
+    w.add_event(40 * 50_000_000, 2, "agent")      # 2. saniyede ajan SAĞ (müdahale yok)
+    w.close()
+    s = Session(w.dir)
+    all_ = SessionLabels(s, LabelCfg(dagger_mode="all"))
+    win = SessionLabels(s, LabelCfg(dagger_mode="windows"))
+    assert len(all_.idx) == 200 and all_.labels[40] == 2
+    assert set(win.idx.tolist()) == set(range(80, 107))   # [-1.0 sn, +0.3 sn]
+    assert win.labels[100] == 1

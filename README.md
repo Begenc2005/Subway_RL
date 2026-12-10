@@ -114,6 +114,10 @@ Telefonda **normal şekilde** oyna. Swipe'ların `adb getevent` ile otomatik oku
 - **Hedef: toplam 3-5 saat** (20'şer dakikalık oturumlar halinde)
 - Farklı haritalarda, hızlarda oyna; hoverboard (çift dokunma) da kaydedilir
 - Kötü oynadığın oturumları `workspace/data/sessions/` altından silebilirsin
+- **Sadece swipe ile oyna, gereksiz swipe yapma.** Ajan her hareketini taklit eder; "boşuna" sağa sola kaymak, iki kez zıplamak gibi alışkanlıklar ajana da geçer. Simülatörde tutarsız gösterim verisi ajanı tamamen bozdu (bkz. docs/ARCHITECTURE.md, kapalı döngü analizi).
+- **Ajan doğru anda tepki vermeyi senin zamanlamandan öğrenir:** engellere son ana bırakmadan, rahat bir mesafede tepki ver.
+
+> **İpucu: telefonu uçak modunda kullan** (USB bağlantısı internet istemez). Çevrimdışı Subway Surfers reklam ve çoğu açılır pencereyi göstermez; böylece ölümden sonraki otomatik yeniden başlatma (taps.json) her seferinde aynı ekranlardan geçer. Bu, hem kayıt hem DAgger/PPO hem de uygulama modu için geçerlidir.
 
 ### Adım 3: Taklit öğrenme
 
@@ -197,6 +201,7 @@ cd pc && pytest -q tests
 |---|---|
 | `doctor`: uygulamaya bağlanılamadı | Telefonda "Öğrenme modu" açık mı? `adb devices` telefonu görüyor mu? |
 | Kayıtta swipe sayısı 0 | `python -m subway_rl view` ile swipe'ların algılandığını kontrol et. Bazı telefonlarda dokunmatik cihaz farklıdır; `adb shell getevent -lp` çıktısını kontrol et. |
+| Ölümden sonra oyun yeniden başlamıyor | Reklam/açılır pencere çıkıyorsa telefonu uçak moduna al. Yeni bir ekran türü varsa `collect-states` ile OTHER olarak etiketle ve sağ tıkla dokunma noktası kaydet, sonra `train-states`. |
 | Ajan swipe yapmıyor | Erişilebilirlik servisi kapanmış olabilir (bazı telefonlar pil tasarrufu için kapatır). Uygulamanın pil optimizasyonunu kapat. |
 | Ajan iki şerit birden kayıyor | `--cooldown 4` ya da `export --cooldown 4` dene. |
 | Ajan çok az swipe yapıyor | `play --min-conf 0.25` ile eşiği düşür; uygun değeri `export --min-conf` ile kaydet. |
