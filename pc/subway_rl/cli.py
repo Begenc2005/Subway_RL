@@ -367,7 +367,7 @@ def main(argv=None):
     s.add_argument("--workers", type=int, default=2)
     s.add_argument("--no-flip", action="store_true")
     s.add_argument("--max-steps", type=int, default=None)
-    s.add_argument("--dagger-mode", choices=["all", "windows"], default="all",
+    s.add_argument("--dagger-mode", choices=["all", "windows"], default="windows",
                    help="DAgger oturumlarında: all = tüm kareler, windows = sadece müdahale çevresi (HG-DAgger)")
     s.add_argument("--dagger-weight", type=float, default=1.0,
                    help="DAgger oturumlarının örnekleme ağırlığı (ör. 3: üç kat sık örneklenir)")

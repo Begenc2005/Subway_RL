@@ -32,7 +32,7 @@ class LabelCfg:
     #  "all"     : bölümün tüm kareleri (müdahale edilmeyen ajan eylemleri doğru sayılır)
     #  "windows" : sadece insan müdahalelerinin çevresi [t - before, t + after] (HG-DAgger, Kelly 2019).
     #              Ajanın kendi davranışı etiket olarak geri beslenmez.
-    dagger_mode: str = "all"
+    dagger_mode: str = "windows"
     window_before_s: float = 1.0
     window_after_s: float = 0.3
 
