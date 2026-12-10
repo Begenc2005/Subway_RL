@@ -14,10 +14,10 @@
 | # | Deney | Karşılaştırma |
 |---|---|---|
 | E1 | Veri miktarı | 30 dk / 1 sa / 2 sa / 4 sa insan verisiyle BC |
-| E2 | DAgger | BC (N saat) ve BC + DAgger (N−1 sa + 1 sa müdahale) |
+| E2 | DAgger | BC (N saat) ve BC + DAgger (N−1 sa + 1 sa müdahale); DAgger etiketleme: `--dagger-mode all` ve `windows` (HG-DAgger) |
 | E3 | PPO | DAgger politikası, ardından PPO (KL β = 0 / 0.2 / 1.0) |
 | E4 | Ablation | eylem geçmişi girdisi (nedensel karışıklık, `use_history=True`) · label_shift = 0 · STACK = 1 · ayna artırma yok |
-| E5 | Telefonda çalışma | PC çıkarımı ve telefon (ONNX) karşılaştırması: süre ve gecikme |
+| E5 | Telefonda çalışma | PC'den oynatma (`play`) ve telefonda bağımsız çalışma (uygulama modu) karşılaştırması: bölüm süresi, çıkarım süresi, karar gecikmesi. Veri: `doctor` (kare gecikmesi), `phone-stats` (telefondaki `episodes.csv`) |
 | E6 | İnsan referansı | Senin 30 oyunluk ortalama süren |
 
 Metrikler: bölüm süresi (ortalama, medyan, maksimum), olay-F1, swipe/sn, telefonda çıkarım süresi (ms).
