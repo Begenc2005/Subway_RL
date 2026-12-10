@@ -153,6 +153,9 @@ class SubwaySim:
         c.obs = [Obstacle(o.lane, o.kind, o.y) for o in self.obs]
         c.rng = random.Random()
         c.rng.setstate(self.rng.getstate())
+        # Uzman insan gibi sadece EKRANDAKİ engellerle planlar: planlama sırasında yeni engel doğmaz.
+        # (Ölçüldü: ufuk içinde doğan engeller oyuncuya ulaşamadığı için kararlar değişmiyor, 0/152.)
+        c.next_spawn = 1e9
         return c
 
     def effective(self, a: int) -> bool:
