@@ -126,3 +126,62 @@ Ek bulgular:
 - PPO: dağıtılan kural deterministik (eşik + cooldown), PPO ise olasılıksal politikayı eğitir.
   T=1 örneklemede kalibre BC olasılıkları saniyede ~1 rastgele swipe üretir (oyunda ölümcül); bu yüzden
   varsayılan örnekleme sıcaklığı T=0.5 yapıldı ve log-olasılık/KL aynı sıcaklıkla hesaplanır.
+
+## Simülatör doğrulaması 2: neler işe yarıyor, neler yaramıyor (10 Aralık)
+
+Önceki tablo 30 bölümlük değerlendirmelere dayanıyordu ve bu ölçümlerin gürültüsünün çok yüksek olduğu
+görüldü (std ≈ 30 sn: aynı model iki 30 bölümlük ölçümde 23 ve 37 sn verebiliyor). Bu bölümdeki tüm
+sayılar **100 bölüm, yeni oyun dizisi (seed 7000)** ile ölçüldü; p değerleri tek yönlü Mann-Whitney U.
+
+Kurulum: 16 × 12000 kare uzman gösterimi (~2.7 sa oyun, uzman skill 0.99), BC 24 epoch × 400 adım
+(batch 128), 2 çekirdekli CPU. İnce ayarların hepsi aynı: BC'den başla, lr 3e-4, 2-4 epoch × 300 adım.
+
+| Model | Ort. (sn) | Medyan | >60 sn | p (kontrolden iyi) |
+|---|---|---|---|---|
+| BC, 12 epoch | 27.2 ± 3.0 | 17.2 | %12 | – |
+| BC, en iyi (24 epoch içinden) | 28.0 ± 2.4 | 21.7 | %14 | – |
+| **Kontrol:** BC + aynı ince ayar, ek yöntem yok | 32.7 ± 3.1 | 24.6 | %16 | – |
+| + zaman dengesi (`--time-balance 0.7`) | 32.6 ± 3.1 | 25.3 | %14 | 0.42 |
+| + 6 oturum temiz ek veri | 30.8 ± 3.0 | 24.6 | – | – |
+| + 6 oturum DART bozuculu ek veri (`--disturb 3`) | 29.3 ± 3.3 | 19.0 | – | – |
+| + DAgger 1 tur, `all` etiketleme | 30.0 ± 3.3 | 20.4 | %11 | 0.77 |
+| + DAgger 1 tur, `windows` (HG-DAgger) | **39.2 ± 4.5** | 25.9 | **%22** | 0.39 |
+| + DAgger 2 / 3 / 4 tur (`windows`) | 29.1 / 27.4 / 29.0 | 20-24 | %11-13 | >0.7 |
+| Kontrol + ayna TTA (çıkarımda) | 36.7 ± 3.8 | 26.7 | %19 | 0.30 |
+| Uzman (30 bölüm) | 104.4 | – | – | – |
+
+**Dürüst sonuç:** bu veri ve hesaplama ölçeğinde simülatörde hiçbir yöntem, aynı ince ayarı yapan kontrole
+göre istatistiksel olarak anlamlı bir iyileşme göstermedi. Ajan uzmanın ~%30'u kadar hayatta kalıyor.
+
+Ayrıntılı teşhisler:
+
+1. **Daha uzun eğitim tavanı aşmıyor.** 12. epoch'tan sonra kapalı döngü performansı değişmiyor
+   (doğrulama olay-F1 0.85 → 0.92 yükselirken). Ek %37 veri de değiştirmiyor.
+2. **Uzmanın yörüngesinde ajan iyi.** Uzman oynarken ajanın "ne yapardım" kararları uzmanın eylemlerinin
+   %88'ini ±12 kare içinde yakalıyor, zaman farkı ortalama −0.5 kare; düşük ve yüksek hızda aynı.
+   Yani hız algısı sorun değil. Kaçırılan eylemlerin çoğunda doğru eylemin olasılığı ~0.02 (durum hiç
+   tanınmıyor), bir kısmı eşiğin hemen altında (0.17-0.19). SOL/SAĞ kararsızlığı (ayna artırmasından
+   şüphelenilmişti) ölçüldü, nedeni değil.
+3. **Kapalı döngüde hata birikiyor** (dağılım kayması): %12 kaçırma ≈ her ~15 sn'de bir hata; bir hatadan
+   sonra ajan uzmanın hiç görmediği durumlara düşüyor.
+4. **Simülatör oyunun başında gerçek oyundan sert.** Düşük hızda (2.4 px/kare) yüksek bariyerin altından
+   yuvarlanmanın işe yaradığı pencere sadece ~3 kare; ajan 2 kare erken yuvarlandığında ölüyor
+   (ölümlerin tekrar eden tipi). Nedeni simülatördeki karakterin koşu yönündeki çarpışma kutusunun
+   uzunluğu (14 px). Gerçek oyunda karakter bu yönde ince olduğu için pencere daha geniş. Genel olarak
+   zıplama/yuvarlanma penceresi ~6 kare, şerit değiştirme ~9-10 kare (ölçüldü).
+5. **Uzman gözlemlenebilirliği** kontrol edildi: uzman planlarken gelecekteki (henüz ekranda olmayan)
+   engelleri bilebiliyordu; ölçümde bu 152 kararın hiçbirini değiştirmedi, yine de kapatıldı.
+6. **DAgger `windows` > `all`** her iki değerlendirmede de (30 ve 100 bölüm) gözlendi ve HG-DAgger
+   literatürüyle uyumlu, bu yüzden varsayılan `windows`. Ancak ek turlar iyileştirmedi. Olası neden:
+   her tur yeni bir OneCycle ince ayarıdır (öğrenme oranı yeniden ısınır) ve tur başına eklenen veri
+   (~2-3 bin kare) 163 bin gösterim karesi yanında küçüktür. Müdahale sıklığı turlar boyunca ~7/dk'da
+   sabit kaldı; bu, DAgger'ın işe yaradığını gösteren asıl metrik olarak gerçek telefonda izlenmeli.
+
+**Gerçek telefon için çıkarımlar:**
+- Değerlendirmede en az 50-100 bölüm kullanın; 10-30 bölümle yöntemleri karşılaştırmak yanıltıcıdır.
+- Bir yöntemi her zaman **aynı ince ayarı yapan kontrol** ile karşılaştırın (ek eğitimin kendisi +5 sn getirdi).
+- Gerçek insan verisi simülatör uzmanından farklıdır: insan daha sık ölür (oyun başı daha çok temsil edilir),
+  planlaması daha basittir (taklit etmesi daha kolay olabilir) ve gerçek oyun zamanlama açısından daha
+  affedicidir. Simülatör sonuçları gerçek oyun için kötümser bir alt sınır olarak okunmalı.
+- DAgger'da müdahale sıklığını (dakika başına) her turdan sonra raporlayın; düşmüyorsa daha fazla tur
+  yerine daha fazla gösterim verisi toplayın.

@@ -41,8 +41,24 @@ class OnnxBackend:
         return probs[0]
 
 
-def make_backend(path: str):
-    return OnnxBackend(path) if str(path).endswith(".onnx") else TorchBackend(path)
+class FlipTTA:
+    """Test zamanı ayna artırması: kare ve aynası için tahminlerin ortalaması (SOL<->SAĞ eşlenir)."""
+    PERM = [0, 2, 1, 3, 4, 5]  # aynalı tahminde SOL olasılığı = orijinalde SAĞ
+
+    def __init__(self, backend):
+        self.b = backend
+
+    def __call__(self, frames: np.ndarray, hist: np.ndarray) -> np.ndarray:
+        p = self.b(frames, hist)
+        h = hist.reshape(-1, len(self.PERM))[:, self.PERM].reshape(-1)
+        pf = self.b(np.ascontiguousarray(frames[:, :, ::-1]), np.ascontiguousarray(h))
+        return 0.5 * (p + pf[self.PERM])
+
+
+def make_backend(path: str, tta: bool = False):
+    b = OnnxBackend(path) if str(path).endswith(".onnx") else TorchBackend(path)
+    return FlipTTA(b) if tta else b
+
 
 
 class AgentRuntime:

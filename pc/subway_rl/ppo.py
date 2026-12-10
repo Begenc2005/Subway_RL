@@ -215,7 +215,7 @@ def finetune(dev, init: str, out: str, clf=None, taps: dict | None = None, iters
                 torch.nn.utils.clip_grad_norm_(net.parameters(), 0.5)
                 opt.step()
                 for k_, v_ in (("pi", pl), ("v", vloss), ("kl_bc", kl), ("ent", en), ("clipfrac", cf)):
-                    stats[k_] += float(v_)
+                    stats[k_] += float(v_.detach()) if torch.is_tensor(v_) else float(v_)
                 stats["n"] += 1
         lens = [len(e) / 20 for e in eps]
         rec = {"iter": it, "episodes": len(eps), "mean_len_s": round(float(np.mean(lens)), 2),

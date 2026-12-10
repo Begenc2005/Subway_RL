@@ -116,6 +116,7 @@ Telefonda **normal şekilde** oyna. Swipe'ların `adb getevent` ile otomatik oku
 - Kötü oynadığın oturumları `workspace/data/sessions/` altından silebilirsin
 - **Sadece swipe ile oyna, gereksiz swipe yapma.** Ajan her hareketini taklit eder; "boşuna" sağa sola kaymak, iki kez zıplamak gibi alışkanlıklar ajana da geçer. Simülatörde tutarsız gösterim verisi ajanı tamamen bozdu (bkz. docs/ARCHITECTURE.md, kapalı döngü analizi).
 - **Ajan doğru anda tepki vermeyi senin zamanlamandan öğrenir:** engellere son ana bırakmadan, rahat bir mesafede tepki ver.
+- Deneysel: `record --disturb 4` ortalama her 4 sn'de bir rastgele swipe gönderir, sen düzeltirsin (DART). Böylece "hatadan kurtulma" örnekleri toplanır. Simülatörde ek fayda göstermedi; tezde ablation olarak denenebilir.
 
 > **İpucu: telefonu uçak modunda kullan** (USB bağlantısı internet istemez). Çevrimdışı Subway Surfers reklam ve çoğu açılır pencereyi göstermez; böylece ölümden sonraki otomatik yeniden başlatma (taps.json) her seferinde aynı ekranlardan geçer. Bu, hem kayıt hem DAgger/PPO hem de uygulama modu için geçerlidir.
 
@@ -131,17 +132,26 @@ python -m subway_rl train-bc --epochs 30
 ### Adım 4: Ajanı test et (PC'den)
 
 ```bash
-python -m subway_rl play --episodes 10
+python -m subway_rl play --episodes 50
 ```
 
-### Adım 5: DAgger, yani ajanın hatalarını düzeltmek (en büyük kazanç)
+Bölüm süreleri çok değişkendir (simülatörde standart sapma ≈ ortalama). İki modeli karşılaştırırken her biri için **en az 50 bölüm** kullan; 10 bölümle yapılan karşılaştırmalar yanıltıcıdır.
+
+### Adım 5: DAgger, yani ajanın hatalarını düzeltmek
 
 ```bash
 python -m subway_rl dagger --episodes 20
-python -m subway_rl train-bc --init workspace/models/policy_bc.pt --lr 3e-4 --epochs 15
+python -m subway_rl train-bc --init workspace/models/policy_bc.pt --lr 3e-4 --epochs 3 --dagger-weight 3 \
+    --out workspace/models/policy_dagger1.pt
+python -m subway_rl play --model workspace/models/policy_dagger1.pt --episodes 50
 ```
 
-Ajan oynarken hata yapacağını görürsen telefonda **kendin swipe yap**. Senin hareketin ajanın hareketinin önüne geçer ve "doğru cevap" olarak kaydedilir. Bu döngüyü 3-5 kez tekrarla.
+Ajan oynarken hata yapacağını görürsen telefonda **kendin swipe yap**. Senin hareketin ajanın hareketinin önüne geçer ve "doğru cevap" olarak kaydedilir. Varsayılan etiketleme (`--dagger-mode windows`, HG-DAgger) sadece müdahalelerinin çevresindeki kareleri kullanır.
+
+Dürüst not: simülatörde DAgger, aynı ince ayarı yapan kontrole göre anlamlı bir iyileşme göstermedi (bkz. docs/ARCHITECTURE.md, "Simülatör doğrulaması 2"). Gerçek oyunda işe yarayıp yaramadığını şöyle anla:
+- `dagger` sonunda yazan **müdahale/dk** değeri turdan tura düşmeli.
+- Karşılaştırmayı her zaman **kontrol** modeliyle yap: aynı `train-bc --init ... --lr 3e-4 --epochs 3` komutunu DAgger oturumları olmadan çalıştır (ek eğitimin kendisi de iyileştirir).
+- Müdahale sıklığı düşmüyorsa daha fazla DAgger turu yerine daha fazla normal kayıt topla.
 
 ### Adım 6: Pekiştirmeli öğrenme (PPO)
 
