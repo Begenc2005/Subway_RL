@@ -11,19 +11,33 @@ android {
         applicationId = "com.subwayrl.agent"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         ndk {
             // Telefonlar için yeterli; emülatör gerekirse "x86_64" ekleyin
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 
+    // Sabit imza anahtarı: yerelde, CI'da ve Releases'teki tüm APK'lar AYNI imzaya sahip olur,
+    // böylece yeni sürüm eskisini silmeden üzerine kurulur. Tez/araştırma projesi olduğu için
+    // anahtar bilerek repoda tutulur (Play Store'a yüklenecek bir uygulama için bunu YAPMAYIN).
+    signingConfigs {
+        create("subwayrl") {
+            storeFile = rootProject.file("keystore/subwayrl.jks")
+            storePassword = "subwayrl"
+            keyAlias = "subwayrl"
+            keyPassword = "subwayrl"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Kolay kurulum için release de debug anahtarıyla imzalanır (tez projesi)
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("subwayrl")
+        }
+        debug {
+            signingConfig = signingConfigs.getByName("subwayrl")
         }
     }
     compileOptions {

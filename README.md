@@ -36,7 +36,8 @@ Ayrıntılar için: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Protokol: [d
 
 ### 1. Telefon uygulaması
 
-- `releases/SubwayRL-0.2.0.apk` dosyasını telefona kur (0.1.0 kuruluysa imza farklı olabilir: önce eski uygulamayı kaldır) (ya da `android/` klasörünü Android Studio ile derle).
+- **[Releases sayfasından](https://github.com/Begenc2005/subway_rl/releases/latest)** en son `SubwayRL-x.y.z.apk` dosyasını telefona indir ve kur (ya da `android/` klasörünü Android Studio ile derle).
+- 0.3.0'dan itibaren tüm APK'lar aynı anahtarla imzalanır, yeni sürüm eskisinin üzerine kurulur. Daha önce 0.1.0/0.2.0 kurduysan bir kereliğine eski uygulamayı kaldır.
 - Telefonda **Geliştirici seçenekleri → USB hata ayıklama** açık olmalı.
 - Uygulamayı aç ve şu iki izni ver:
   - **Erişilebilirlik servisi:** "SubwayRL Ajan". Ajanın swipe yapabilmesi için gerekli; ekran içeriğini okumaz.
@@ -163,6 +164,14 @@ python -m subway_rl sim-pipeline --quick    # hızlı duman testi
 python -m subway_rl --sim play --episodes 5 # tek komutlar da --sim ile çalışır
 ```
 
+## Yeni sürüm yayınlama
+
+```bash
+git tag v0.3.1 && git push origin v0.3.1
+```
+
+GitHub Actions APK'yı derler ve Releases sayfasına ekler (`.github/workflows/release.yml`).
+
 ## Testler
 
 ```bash
@@ -179,7 +188,7 @@ cd pc && pytest -q tests
 | Ajan iki şerit birden kayıyor | `--cooldown 4` ya da `export --cooldown 4` dene. |
 | Ajan çok az swipe yapıyor | `play --min-conf 0.25` ile eşiği düşür; uygun değeri `export --min-conf` ile kaydet. |
 | Swipe oyunda algılanmıyor | Swipe geometrisi `GestureService` içinde; PC'den `CONFIG` ile `swipe_dx`/`swipe_ms` değiştirilebilir. |
-| APK güncellenmiyor | Farklı makinede derlenen APK farklı imzalıdır: eskisini kaldırıp yeniden kur. |
+| APK güncellenmiyor ("uygulama yüklenmedi") | 0.3.0 öncesi bir sürüm kuruluysa imza farklıdır: eskisini bir kez kaldırıp yeniden kur. |
 
 ## Notlar
 
@@ -198,5 +207,4 @@ pc/subway_rl/   PC tarafı (Python/PyTorch)
   agent.py        ajan karar kuralı         runner.py    kayıt/oynatma/DAgger döngüleri
   ppo.py          PPO ince ayarı            export.py    ONNX + telefona yükleme
 docs/           mimari, protokol, tez planı
-releases/       hazır APK
 ```

@@ -1,0 +1,30 @@
+name: Release
+
+# "v0.3.0" gibi bir etiket gönderildiğinde APK derlenir ve GitHub Releases sayfasına eklenir:
+#   git tag v0.3.0 && git push origin v0.3.0
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: APK derle
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+      - name: Dosyayı adlandır
+        run: cp android/app/build/outputs/apk/release/app-release.apk "SubwayRL-${GITHUB_REF_NAME#v}.apk"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: SubwayRL-*.apk
+          generate_release_notes: true
