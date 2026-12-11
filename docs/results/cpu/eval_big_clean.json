@@ -1,0 +1,714 @@
+{
+  "summary": {
+    "episodes": 100,
+    "mean_s": 30.77,
+    "median_s": 24.62,
+    "max_s": 225.3,
+    "min_s": 3.7,
+    "std_s": 29.9
+  },
+  "episodes": [
+    {
+      "steps": 668,
+      "actions": 23,
+      "interventions": 0,
+      "seconds": 33.4,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 1,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 375,
+      "actions": 6,
+      "interventions": 0,
+      "seconds": 18.75,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 217,
+      "actions": 4,
+      "interventions": 0,
+      "seconds": 10.85,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1707,
+      "actions": 58,
+      "interventions": 0,
+      "seconds": 85.35,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 2,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 1,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 801,
+      "actions": 22,
+      "interventions": 0,
+      "seconds": 40.05,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 890,
+      "actions": 32,
+      "interventions": 0,
+      "seconds": 44.5,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 918,
+      "actions": 23,
+      "interventions": 0,
+      "seconds": 45.9,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 209,
+      "actions": 2,
+      "interventions": 0,
+      "seconds": 10.45,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 106,
+      "actions": 2,
+      "interventions": 0,
+      "seconds": 5.3,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 571,
+      "actions": 10,
+      "interventions": 0,
+      "seconds": 28.55,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 1,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 125,
+      "actions": 3,
+      "interventions": 0,
+      "seconds": 6.25,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 738,
+      "actions": 23,
+      "interventions": 0,
+      "seconds": 36.9,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1181,
+      "actions": 31,
+      "interventions": 0,
+      "seconds": 59.05,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 1,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1096,
+      "actions": 37,
+      "interventions": 0,
+      "seconds": 54.8,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 240,
+      "actions": 5,
+      "interventions": 0,
+      "seconds": 12.0,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 905,
+      "actions": 22,
+      "interventions": 0,
+      "seconds": 45.25,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 999,
+      "actions": 27,
+      "interventions": 0,
+      "seconds": 49.95,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 809,
+      "actions": 24,
+      "interventions": 0,
+      "seconds": 40.45,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 639,
+      "actions": 17,
+      "interventions": 0,
+      "seconds": 31.95,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 483,
+      "actions": 11,
+      "interventions": 0,
+      "seconds": 24.15,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1886,
+      "actions": 62,
+      "interventions": 0,
+      "seconds": 94.3,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 233,
+      "actions": 5,
+      "interventions": 0,
+      "seconds": 11.65,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 103,
+      "actions": 2,
+      "interventions": 0,
+      "seconds": 5.15,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1304,
+      "actions": 34,
+      "interventions": 0,
+      "seconds": 65.2,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 412,
+      "actions": 8,
+      "interventions": 0,
+      "seconds": 20.6,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 1,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1113,
+      "actions": 30,
+      "interventions": 0,
+      "seconds": 55.65,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 350,
+      "actions": 6,
+      "interventions": 0,
+      "seconds": 17.5,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 2,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 502,
+      "actions": 14,
+      "interventions": 0,
+      "seconds": 25.1,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 347,
+      "actions": 7,
+      "interventions": 0,
+      "seconds": 17.35,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 2,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 509,
+      "actions": 11,
+      "interventions": 0,
+      "seconds": 25.45,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1398,
+      "actions": 36,
+      "interventions": 0,
+      "seconds": 69.9,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1009,
+      "actions": 24,
+      "interventions": 0,
+      "seconds": 50.45,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1109,
+      "actions": 28,
+      "interventions": 0,
+      "seconds": 55.45,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 283,
+      "actions": 5,
+      "interventions": 0,
+      "seconds": 14.15,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1127,
+      "actions": 29,
+      "interventions": 0,
+      "seconds": 56.35,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 286,
+      "actions": 9,
+      "interventions": 0,
+      "seconds": 14.3,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 279,
+      "actions": 6,
+      "interventions": 0,
+      "seconds": 13.95,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 429,
+      "actions": 11,
+      "interventions": 0,
+      "seconds": 21.45,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 169,
+      "actions": 1,
+      "interventions": 0,
+      "seconds": 8.45,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 371,
+      "actions": 11,
+      "interventions": 0,
+      "seconds": 18.55,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 779,
+      "actions": 21,
+      "interventions": 0,
+      "seconds": 38.95,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 773,
+      "actions": 21,
+      "interventions": 0,
+      "seconds": 38.65,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1820,
+      "actions": 57,
+      "interventions": 0,
+      "seconds": 91.0,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1198,
+      "actions": 33,
+      "interventions": 0,
+      "seconds": 59.9,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1688,
+      "actions": 59,
+      "interventions": 0,
+      "seconds": 84.4,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 978,
+      "actions": 29,
+      "interventions": 0,
+      "seconds": 48.9,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 216,
+      "actions": 5,
+      "interventions": 0,
+      "seconds": 10.8,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 739,
+      "actions": 22,
+      "interventions": 0,
+      "seconds": 36.95,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 1,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 4506,
+      "actions": 195,
+      "interventions": 0,
+      "seconds": 225.3,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 326,
+      "actions": 4,
+      "interventions": 0,
+      "seconds": 16.3,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1521,
+      "actions": 46,
+      "interventions": 0,
+      "seconds": 76.05,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 324,
+      "actions": 10,
+      "interventions": 0,
+      "seconds": 16.2,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 212,
+      "actions": 5,
+      "interventions": 0,
+      "seconds": 10.6,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 685,
+      "actions": 19,
+      "interventions": 0,
+      "seconds": 34.25,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 933,
+      "actions": 22,
+      "interventions": 0,
+      "seconds": 46.65,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 529,
+      "actions": 9,
+      "interventions": 0,
+      "seconds": 26.45,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1017,
+      "actions": 27,
+      "interventions": 0,
+      "seconds": 50.85,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 140,
+      "actions": 3,
+      "interventions": 0,
+      "seconds": 7.0,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 213,
+      "actions": 3,
+      "interventions": 0,
+      "seconds": 10.65,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1648,
+      "actions": 63,
+      "interventions": 0,
+      "seconds": 82.4,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 526,
+      "actions": 12,
+      "interventions": 0,
+      "seconds": 26.3,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 455,
+      "actions": 14,
+      "interventions": 0,
+      "seconds": 22.75,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 588,
+      "actions": 15,
+      "interventions": 0,
+      "seconds": 29.4,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 1,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 606,
+      "actions": 15,
+      "interventions": 0,
+      "seconds": 30.3,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 309,
+      "actions": 5,
+      "interventions": 0,
+      "seconds": 15.45,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 124,
+      "actions": 3,
+      "interventions": 0,
+      "seconds": 6.2,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 404,
+      "actions": 8,
+      "interventions": 0,
+      "seconds": 20.2,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1119,
+      "actions": 34,
+      "interventions": 0,
+      "seconds": 55.95,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 245,
+      "actions": 3,
+      "interventions": 0,
+      "seconds": 12.25,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 125,
+      "actions": 2,
+      "interventions": 0,
+      "seconds": 6.25,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 693,
+      "actions": 23,
+      "interventions": 0,
+      "seconds": 34.65,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 773,
+      "actions": 18,
+      "interventions": 0,
+      "seconds": 38.65,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 257,
+      "actions": 4,
+      "interventions": 0,
+      "seconds": 12.85,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 1,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 1,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 171,
+      "actions": 6,
+      "interventions": 0,
+      "seconds": 8.55,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 1044,
+      "actions": 31,
+      "interventions": 0,
+      "seconds": 52.2,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 666,
+      "actions": 15,
+      "interventions": 0,
+      "seconds": 33.3,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 858,
+      "actions": 22,
+      "interventions": 0,
+      "seconds": 42.9,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 522,
+      "actions": 17,
+      "interventions": 0,
+      "seconds": 26.1,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 699,
+      "actions": 12,
+      "interventions": 0,
+      "seconds": 34.95,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 2,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 379,
+      "actions": 8,
+      "interventions": 0,
+      "seconds": 18.95,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 2,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 400,
+      "actions": 8,
+      "interventions": 0,
+      "seconds": 20.0,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 614,
+      "actions": 16,
+      "interventions": 0,
+      "seconds": 30.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 74,
+      "actions": 2,
+      "interventions": 0,
+      "seconds": 3.7,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 275,
+      "actions": 4,
+      "interventions": 0,
+      "seconds": 13.75,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 601,
+      "actions": 12,
+      "interventions": 0,
+      "seconds": 30.05,
+      "death_state": "SAVE_ME"
+    },
+    {
+      "steps": 843,
+      "actions": 24,
+      "interventions": 0,
+      "seconds": 42.15,
+      "death_state": "SAVE_ME"
+    }
+  ],
+  "model": "/home/claude/simrun/ws_clean/models/policy.pt",
+  "sim": true
+}
