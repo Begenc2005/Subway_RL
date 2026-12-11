@@ -52,7 +52,7 @@ class Clock:
 # --------------------------------------------------------------------- kayıt
 def record_demo(dev, root: str, minutes: float = 10, max_frames: int | None = None, show: bool = True,
                 clf: StateClassifier | None = None, kind: str = "demo", meta: dict | None = None,
-                disturb_s: float = 0.0, seed: int = 0) -> Session:
+                disturb_s: float = 0.0, seed: int = 0, name: str | None = None) -> Session:
     """İnsan oyununu kaydeder.
 
     disturb_s > 0 ise DART tarzı bozucu enjeksiyonu (Laskey ve ark. 2017): oyun sırasında ortalama
@@ -68,7 +68,7 @@ def record_demo(dev, root: str, minutes: float = 10, max_frames: int | None = No
     m = {"device_info": dev.info, "control_hz": CONTROL_HZ, "disturb_s": disturb_s, **(meta or {})}
     if not dev.realtime:
         m["label_shift_ms"] = 0
-    w = SessionWriter(root, kind, m)
+    w = SessionWriter(root, kind, m, name=name)
     v = Viewer("Kayit - oynamaya baslayin (q: bitir)", enabled=show)
     t0 = time.time()
     counts = np.zeros(len(ACTIONS), int)

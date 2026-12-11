@@ -48,6 +48,7 @@ class PolicyNet(nn.Module):
         # ölçüldü: geçmiş sıfırlanınca olay-F1 0.89 -> 0.34). Çift swipe'ı cooldown kuralı önler.
         # Girdi ONNX arayüzünde korunur, böylece telefon kodu değişmez.
         self.use_history = use_history
+        self.width = width
         w = width
         self.enc = nn.Sequential(
             conv_bn(stack * OBS_C, w, 5, 2),        # 80x48

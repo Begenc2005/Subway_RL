@@ -225,7 +225,7 @@ def finetune(dev, init: str, out: str, clf=None, taps: dict | None = None, iters
         print(f"[ppo] iter {it}: ort. bölüm {rec['mean_len_s']} sn, maks {rec['max_len_s']} sn, "
               f"KL_bc={rec['kl_bc']}, entropi={rec['ent']}")
         Path(out).parent.mkdir(parents=True, exist_ok=True)
-        ck = {"model": net.state_dict(), "arch": {"use_history": net.use_history}, "ppo_log": log,
+        ck = {"model": net.state_dict(), "arch": {"use_history": net.use_history, "width": net.width}, "ppo_log": log,
               "metrics": {"min_conf": min_conf_hint}}
         torch.save(ck, str(out).replace(".pt", "_last.pt"))
         if rec["mean_len_s"] >= best:

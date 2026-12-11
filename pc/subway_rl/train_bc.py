@@ -22,20 +22,22 @@ FLIP_MAP = torch.tensor([NOOP, RIGHT, LEFT, UP, DOWN, 5])
 def augment(frames: torch.Tensor, hist: torch.Tensor, y: torch.Tensor, flip: bool = True):
     """frames [B,K,H,W,3] uint8. Tüm yığına aynı dönüşüm uygulanır."""
     b = frames.shape[0]
+    dev = frames.device  # GPU'da çağrılırsa tüm artırma GPU'da yapılır (CPU darboğazı olmaz)
     x = frames.float()
-    gain = torch.empty(b, 1, 1, 1, 3).uniform_(0.8, 1.2)
-    bias = torch.empty(b, 1, 1, 1, 1).uniform_(-18, 18)
+    gain = torch.empty(b, 1, 1, 1, 3, device=dev).uniform_(0.8, 1.2)
+    bias = torch.empty(b, 1, 1, 1, 1, device=dev).uniform_(-18, 18)
     x = x * gain + bias
     dy, dx = np.random.randint(-4, 5), np.random.randint(-3, 4)
     x = torch.roll(x, (dy, dx), (2, 3))
     if flip:
-        m = torch.rand(b) < 0.5
+        m = torch.rand(b, device=dev) < 0.5
         if m.any():
+            fm = FLIP_MAP.to(dev)
             x[m] = torch.flip(x[m], (3,))
             y = y.clone()
-            y[m] = FLIP_MAP[y[m]]
+            y[m] = fm[y[m]]
             h = hist.view(b, HIST, N_ACTIONS).clone()
-            h[m] = h[m][:, :, FLIP_MAP.argsort()]
+            h[m] = h[m][:, :, fm.argsort()]
             hist = h.view(b, -1)
     return x.clamp(0, 255).to(torch.uint8), hist, y
 
@@ -99,7 +101,7 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
           workers: int = 2, flip: bool = True, seed: int = 0, kinds=("demo", "dagger"),
           max_steps_per_epoch: int | None = None, log_path: str | None = None, use_history: bool = False,
           kind_weights: dict | None = None, time_balance: float = 0.0, resume: bool = True,
-          snapshot_every: int = 0) -> dict:
+          snapshot_every: int = 0, width: int = 32, warmup_pct: float = 0.15) -> dict:
     """kind_weights: oturum türüne göre örnekleme ağırlığı, ör. {"dagger": 3.0}. DAgger verisi
     gösterim verisine göre az olduğu için (ve tam da ajanın hata yaptığı durumları içerdiği
     için) daha sık örneklenmesi yararlıdır. Sınıf ağırlıkları/kalibrasyon ağırlıklı sayımlarla
@@ -146,8 +148,8 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
     w[counts == 0] = 0.0 if counts[NOOP] else 1.0
     lossf = nn.CrossEntropyLoss(weight=torch.tensor(w, dtype=torch.float32, device=device), label_smoothing=0.05)
 
-    net = load_policy(init) if init else PolicyNet(use_history=use_history)
-    arch = {"use_history": net.use_history}
+    net = load_policy(init) if init else PolicyNet(use_history=use_history, width=width)
+    arch = {"use_history": net.use_history, "width": net.width}
     net.logit_bias.zero_()  # ham logitler ağırlıklı kayıpla eğitilir
     net = net.to(device)
     bias = torch.tensor(np.log(np.maximum(w, 1e-6)), dtype=torch.float32)
@@ -157,7 +159,7 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
     steps_per_epoch = math.ceil(len(tr) / batch)
     if max_steps_per_epoch:
         steps_per_epoch = min(steps_per_epoch, max_steps_per_epoch)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=epochs * steps_per_epoch, pct_start=0.15)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=epochs * steps_per_epoch, pct_start=warmup_pct)
     pin = device == "cuda"
     sampler = None
     if sw is not None:
@@ -191,8 +193,8 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
         for step, (fr, hi, y) in enumerate(dl_tr):
             if step >= steps_per_epoch:
                 break
-            fr, hi, y = augment(fr, hi, y, flip)
             fr, hi, y = fr.to(device, non_blocking=True), hi.to(device), y.to(device)
+            fr, hi, y = augment(fr, hi, y, flip)
             with torch.autocast(device_type="cuda", enabled=device == "cuda"):
                 logits, _ = net(fr, hi)
                 loss = lossf(logits.float(), y)
