@@ -199,3 +199,37 @@ Ayrıntılı teşhisler:
   affedicidir. Simülatör sonuçları gerçek oyun için kötümser bir alt sınır olarak okunmalı.
 - DAgger'da müdahale sıklığını (dakika başına) her turdan sonra raporlayın; düşmüyorsa daha fazla tur
   yerine daha fazla gösterim verisi toplayın.
+
+## Simülatör doğrulaması 3: GPU ölçeği (11 Aralık, Google Colab T4)
+
+Soru: CPU'daki ~30-39 sn tavanı yöntemden mi, hesaplama miktarından mı kaynaklanıyor?
+Betik: `pc/scripts/gpu_experiment.py`, notebook: `notebooks/gpu_experiment.ipynb`. Aynı simülatör, aynı
+16 × 12000 kare uzman verisi (aynı seed'ler), aynı 100 bölümlük değerlendirme (seed 7000). Tek fark:
+BC her epoch'ta verinin tamamından geçer (24 epoch × 1275 adım ≈ 30 bin adım; CPU'da 9.6 bin adım).
+
+| Model (100 bölüm) | Ort. (sn) | Medyan | >60 sn | p (CPU kontrolüne göre) |
+|---|---|---|---|---|
+| CPU kontrol (BC + ince ayar, önceki en iyi) | 32.7 ± 3.1 | 24.6 | %16 | – |
+| GPU BC w32, tam epoch | 41.8 ± 3.6 | 31.2 | %21 | **0.019** |
+| GPU BC w32 + ince ayar | **51.3 ± 4.1** | **40.6** | **%32** | **<0.001** |
+| GPU BC w64 (4× hesaplama), tam epoch | 42.6 | 31.0 | – | – |
+| GPU BC w64 + ince ayar | 46.4 | 31.3 | – | – |
+| GPU w32 + ince ayar + DAgger 1 tur (30 bölüm müdahale) | 43.1 | 33.2 | – | – |
+| Uzman | 104.4 | – | – | – |
+
+GPU BC w32 + ince ayar, GPU BC w32'den de anlamlı olarak iyi (p = 0.047).
+
+**Sonuç:** Tavan yöntemden değil **eğitim miktarından** kaynaklanıyordu. CPU'daki "12. epoch'tan sonra
+iyileşme yok" gözlemi yalnızca o dar bütçe aralığı için geçerliydi; eğitim ~3 kat artırılınca ajan
+anlamlı şekilde iyileşti (uzmanın ~%50'si). Model boyutu (w32 → w64) ek fayda getirmedi; darboğaz
+model kapasitesi değil. Doğrulama olay-F1: CPU 0.92 → GPU 0.947.
+
+DAgger (GPU tabanı üzerinde): müdahale sıklığı turdan tura düştü (dakikada 5.63 → 4.35, ajan insana daha az
+ihtiyaç duyuyor), ancak 1. tur sonrası kapalı döngü süresi tabandan düşük çıktı (43.1 ve 51.3 sn).
+Pro hesabın Colab GPU kotası 2. tur sırasında doldu ve makine kapandı; kalan turlar ve uzun PPO ikinci
+hesapta yeniden çalıştırıldı (aşağıda).
+
+**Gerçek telefon için çıkarım:** GPU'lu bir bilgisayarda `train-bc` her epoch'ta tüm veriden geçsin
+(`--max-steps` vermeyin), ardından düşük öğrenme oranlı ince ayar yapın:
+`train-bc --init workspace/models/policy_bc.pt --lr 3e-4 --epochs 3 --out workspace/models/policy_ft.pt`.
+Simülatörde bu iki adım birlikte en büyük kazancı verdi.
