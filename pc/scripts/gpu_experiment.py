@@ -118,7 +118,7 @@ def main():
 
     # ---------------------------------------------------------------- Q1: BC ölçekleme
     if want("bc"):
-        for key, width, epochs, batch in (("bc_w32_full", 32, 24, 128), ("bc_w64_full", 64, 40, 256)):
+        for key, width, epochs, batch in (("bc_w32_full", 32, 24, 128), ("bc_w64_full", 64, 24, 256)):
             out = ws.models / f"{key}.pt"
             if f"{key}_trained" not in res:
                 t = time.time()
