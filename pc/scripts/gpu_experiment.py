@@ -60,6 +60,11 @@ def main():
     ap.add_argument("--sessions", type=int, default=16)
     ap.add_argument("--only", default=None, help="state|record|bc|dagger|ppo")
     ap.add_argument("--quick", action="store_true", help="duman testi: her şey çok küçük")
+    ap.add_argument("--widths", default="32,64", help="eğitilecek BC genişlikleri")
+    ap.add_argument("--stages", default="record,bc,dagger,ppo", help="aşama sırası")
+    ap.add_argument("--skip-bc-eval", action="store_true",
+                    help="ham BC değerlendirmesini atla (ince ayarlı taban yine ölçülür)")
+    ap.add_argument("--base", default=None, help="DAgger/PPO taban modeli (ör. bc_w32_full_ft)")
     a = ap.parse_args()
     Q = a.quick
     global EVAL_N
@@ -89,8 +94,10 @@ def main():
         log("SONUÇ", key, json.dumps(res[key], ensure_ascii=False))
         return res[key]
 
+    stages = a.stages.split(",")
+
     def want(stage):
-        return a.only is None or a.only == stage
+        return (a.only is None and stage in stages) or a.only == stage
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     res.setdefault("env", {"device": dev, "gpu": torch.cuda.get_device_name(0) if dev == "cuda" else None,
@@ -105,7 +112,7 @@ def main():
     clf = StateClassifier(ws.models / "state.pt")
 
     # ---------------------------------------------------------------- gösterimler (paralel)
-    if want("record") or a.only is None:
+    if want("record"):
         n = 2 if Q else a.sessions
         jobs = [(str(ws.sessions), str(ws.models / "state.pt"), i, 600 if Q else 12000) for i in range(n)]
         procs = max(1, (os.cpu_count() or 2))
@@ -116,9 +123,10 @@ def main():
 
     cfg = LabelCfg(death_trim_s=0.5)
 
-    # ---------------------------------------------------------------- Q1: BC ölçekleme
-    if want("bc"):
-        for key, width, epochs, batch in (("bc_w32_full", 32, 24, 128), ("bc_w64_full", 64, 24, 256)):
+    def stage_bc():
+        widths = [int(w) for w in a.widths.split(",")]
+        cfgs = [c for c in (("bc_w32_full", 32, 24, 128), ("bc_w64_full", 64, 24, 256)) if c[1] in widths]
+        for key, width, epochs, batch in cfgs:
             out = ws.models / f"{key}.pt"
             if f"{key}_trained" not in res:
                 t = time.time()
@@ -129,7 +137,8 @@ def main():
                 res[f"{key}_trained"] = {"event_f1": m.get("event_f1"), "minutes": round((time.time() - t) / 60, 1)}
                 save()
             log(key, res[f"{key}_trained"])
-            ev(key, out)
+            if not a.skip_bc_eval:
+                ev(key, out)
             # kontrol ince ayarı (CPU deneyleriyle aynı tarif)
             ft = ws.models / f"{key}_ft.pt"
             if f"{key}_ft_trained" not in res:
@@ -137,15 +146,17 @@ def main():
                          init=str(out), lr=3e-4, cfg=cfg, max_steps_per_epoch=2 if Q else 300, kinds=("demo",))
                 res[f"{key}_ft_trained"] = True
                 save()
-            ev(f"{key}_ft", ft)
+            ev(f"{key}_ft", ft)  # taban modelin kendisi her zaman ölçülür (PPO/DAgger ile adil karşılaştırma)
 
     def best_bc():
+        if a.base:
+            return a.base, ws.models / f"{a.base}.pt"
         cands = [k for k in ("bc_w32_full_ft", "bc_w64_full_ft", "bc_w32_full", "bc_w64_full") if k in res]
         k = max(cands, key=lambda k: res[k]["mean_s"])
         return k, ws.models / f"{k}.pt"
 
     # ---------------------------------------------------------------- Q2: çok turlu DAgger
-    if want("dagger"):
+    def stage_dagger():
         base_key, prev = best_bc()
         res.setdefault("dagger_base", base_key)
         save()
@@ -170,7 +181,7 @@ def main():
             prev = cur
 
     # ---------------------------------------------------------------- Q3: uzun PPO
-    if want("ppo"):
+    def stage_ppo():
         from subway_rl.ppo import finetune
         from subway_rl.sim import SimDevice
         base_key, init = best_bc()
@@ -186,6 +197,9 @@ def main():
             save()
         ev("ppo_long_last", ws.models / "ppo_long_last.pt", min_conf=mc)
         ev("ppo_long_best", out, min_conf=mc)
+
+    for st in stages if a.only is None else [a.only]:
+        {"bc": stage_bc, "dagger": stage_dagger, "ppo": stage_ppo}.get(st, lambda: None)()
 
     log("TÜM AŞAMALAR BİTTİ")
     print("FINAL_JSON " + json.dumps({k: v for k, v in res.items() if isinstance(v, dict) and "mean_s" in v},
