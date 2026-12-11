@@ -181,7 +181,7 @@ def train(sessions_dir: str, out: str, epochs: int = 30, batch: int = 128, lr: f
             sched.load_state_dict(st["sched"])
             scaler.load_state_dict(st["scaler"])
             start_ep, best, best_m, log = st["epoch"], st["best"], st["best_m"], st["log"]
-            torch.set_rng_state(st["rng"])
+            torch.set_rng_state(st["rng"].cpu())  # map_location=cuda ile GPU'ya taşınmış olabilir
             np.random.set_state(st["np_rng"])
             print(f"[bc] {rpath.name} bulundu: epoch {start_ep + 1}'den devam ediliyor")
         else:
