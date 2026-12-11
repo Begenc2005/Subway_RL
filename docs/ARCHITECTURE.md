@@ -148,7 +148,14 @@ Kurulum: 16 × 12000 kare uzman gösterimi (~2.7 sa oyun, uzman skill 0.99), BC 
 | + DAgger 1 tur, `windows` (HG-DAgger) | **39.2 ± 4.5** | 25.9 | **%22** | 0.39 |
 | + DAgger 2 / 3 / 4 tur (`windows`) | 29.1 / 27.4 / 29.0 | 20-24 | %11-13 | >0.7 |
 | Kontrol + ayna TTA (çıkarımda) | 36.7 ± 3.8 | 26.7 | %19 | 0.30 |
+| Kontrol + PPO 25 iterasyon (~60 bin adım), son | 32.5 ± 3.5 | 18.1 | – | – |
+| Kontrol + PPO, eğitimde en iyi iterasyon | 29.7 ± 3.1 | 18.9 | – | – |
+| Kontrol, olasılıksal karar (p^(1/0.5)'ten örnekleme) | 38.9 ± 3.5 | 31.5 | – | 0.10* |
+| Kontrol + PPO, olasılıksal karar | 33.2 ± 3.3 | 21.1 | – | – |
+| Kontrol, eşik/cooldown taraması (0.12-0.3 / 1-3) | 30.1-36.3 | 21.8-24.1 | – | >0.2 |
 | Uzman (30 bölüm) | 104.4 | – | – | – |
+
+\* olasılıksal ve deterministik karar kuralı karşılaştırması (aynı model).
 
 **Dürüst sonuç:** bu veri ve hesaplama ölçeğinde simülatörde hiçbir yöntem, aynı ince ayarı yapan kontrole
 göre istatistiksel olarak anlamlı bir iyileşme göstermedi. Ajan uzmanın ~%30'u kadar hayatta kalıyor.
@@ -171,7 +178,14 @@ Ayrıntılı teşhisler:
    zıplama/yuvarlanma penceresi ~6 kare, şerit değiştirme ~9-10 kare (ölçüldü).
 5. **Uzman gözlemlenebilirliği** kontrol edildi: uzman planlarken gelecekteki (henüz ekranda olmayan)
    engelleri bilebiliyordu; ölçümde bu 152 kararın hiçbirini değiştirmedi, yine de kapatıldı.
-6. **DAgger `windows` > `all`** her iki değerlendirmede de (30 ve 100 bölüm) gözlendi ve HG-DAgger
+6. **PPO** (BC'den, KL cezası 0.2, lr 2e-5, T=0.5): ilk politika güncellemesi ajanı çökertti
+   (eğitim bölümleri 37.5 → 4.5 sn), sonra toparlandı; eğitim sırasındaki bölüm ortalamaları
+   iterasyon başına birkaç bölüm olduğu için çok gürültülü (24-88 sn). 100 bölümlük değerlendirmede
+   ne deterministik ne olasılıksal kuralla kontrolü geçti. Bu bütçe (2 çekirdek CPU, ~60 bin adım)
+   RL için çok küçük; GPU ile ve değer ağının daha uzun ısınmasıyla tekrar denenmeli.
+7. **Karar kuralı**: deterministik eşik/cooldown değerleri geniş bir aralıkta önemsiz. Olasılıksal
+   örnekleme sınırda daha iyi (p=0.10); gerçek telefonda `play` ile karşılaştırılmaya değer.
+8. **DAgger `windows` > `all`** her iki değerlendirmede de (30 ve 100 bölüm) gözlendi ve HG-DAgger
    literatürüyle uyumlu, bu yüzden varsayılan `windows`. Ancak ek turlar iyileştirmedi. Olası neden:
    her tur yeni bir OneCycle ince ayarıdır (öğrenme oranı yeniden ısınır) ve tur başına eklenen veri
    (~2-3 bin kare) 163 bin gösterim karesi yanında küçüktür. Müdahale sıklığı turlar boyunca ~7/dk'da
