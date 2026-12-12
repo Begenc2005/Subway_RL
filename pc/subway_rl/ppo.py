@@ -68,7 +68,7 @@ def collect_episode(dev, net, clf, tracker, restarter, clock, device, temperatur
         hv = np.zeros((HIST, N_ACTIONS), np.float32)
         hv[np.arange(HIST), hist] = 1
         with torch.no_grad():
-            logits, v = net(fx, torch.from_numpy(hv.reshape(1, -1)).to(device))
+            logits, v = net.ppo_forward(fx, torch.from_numpy(hv.reshape(1, -1)).to(device))
             # Örnekleme ve log-olasılık AYNI dağılımdan (sıcaklıklı) olmalı; aksi halde
             # PPO'nun önem oranı (ratio) T != 1 iken yanlış hesaplanır.
             lsm = torch.log_softmax(logits[0] / temperature, -1)
@@ -192,7 +192,7 @@ def finetune(dev, init: str, out: str, clf=None, taps: dict | None = None, iters
             for i in range(0, N, minibatch):
                 idx = perm[i:i + minibatch]
                 fr, hi = batch(idx)
-                logits, v = net(fr, hi)
+                logits, v = net.ppo_forward(fr, hi)
                 vloss = F.mse_loss(v, RET[idx].to(device))
                 if it == 0:  # ilk iterasyon: sadece değer başı ısınması
                     loss = vf_coef * vloss

@@ -76,6 +76,16 @@ class PolicyNet(nn.Module):
         h = self.features(frames, history)
         return self.pi(h) + self.logit_bias, self.v(h).squeeze(-1)
 
+    def ppo_forward(self, frames, history):
+        """PPO için: değer başlığı gövdeden AYRILMIŞ (detach) özelliklerle çalışır.
+
+        Önceden eğitilmiş (BC) politikada değer kaybının gradyanı paylaşılan gövdeye akarsa
+        politika bozulur (ölçüldü: 20 epoch değer ısınmasından sonra ilk iterasyonda bölüm
+        süresi 28 -> 4 sn, KL(π||π_BC) 0.17). Gövde yalnızca politika kaybıyla güncellenir.
+        """
+        h = self.features(frames, history)
+        return self.pi(h) + self.logit_bias, self.v(h.detach()).squeeze(-1)
+
 
 class StateNet(nn.Module):
     def __init__(self, n_states: int = N_STATES):

@@ -191,7 +191,7 @@ def main():
         out = ws.models / "ppo_long.pt"
         if "ppo_trained" not in res:
             finetune(SimDevice(seed=321), str(init), str(out), clf=clf, taps=SIM_TAPS, iters=2 if Q else 150,
-                     rollout_steps=150 if Q else 4096, lr=1e-5, kl_coef=0.2, temperature=0.5, value_warmup_epochs=1 if Q else 20,
+                     rollout_steps=150 if Q else 4096, lr=3e-5, kl_coef=0.2, temperature=0.5, value_warmup_epochs=1 if Q else 10,
                      log_path=str(ws.results / "ppo_long_log.json"))
             res["ppo_trained"] = True
             save()
