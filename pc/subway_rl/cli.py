@@ -27,7 +27,7 @@ class WS:
 
     @property
     def policy(self):
-        for n in ("policy_ppo.pt", "policy_bc.pt"):
+        for n in ("policy_ppo.pt", "policy_ft.pt", "policy_bc.pt"):
             if (self.models / n).exists():
                 return self.models / n
         return self.models / "policy_bc.pt"
@@ -213,7 +213,8 @@ def cmd_play(a, ws, dagger=False):
 def cmd_ppo(a, ws):
     from .ppo import finetune
     dev = _dev(a)
-    init = a.init or str(ws.models / "policy_bc.pt")
+    init = a.init or str(next((ws.models / n for n in ("policy_ft.pt", "policy_bc.pt") if (ws.models / n).exists()),
+                              ws.models / "policy_bc.pt"))
     try:
         finetune(dev, init, str(ws.models / "policy_ppo.pt"), clf=_clf(ws), taps=_taps(a, ws), iters=a.iters,
                  rollout_steps=a.rollout, lr=a.lr, kl_coef=a.kl, temperature=a.temperature,

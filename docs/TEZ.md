@@ -9,7 +9,13 @@
 3. Gerçek oyunda (hızlandırılamayan ortam) PPO ince ayarı BC politikasını iyileştirir mi? KL cezası kararlılığa ne katkı sağlar?
 4. Tasarım kararlarının etkisi (ablation): eylem geçmişi girdisi, etiket kaydırma, kare yığını, veri artırma.
 
-## Deneyler (her biri `play --episodes 30` ile değerlendirilir)
+## Simülatörde şu ana kadar bulunanlar (ayrıntı: ARCHITECTURE.md, doğrulama 2 ve 3)
+- **Soru 1 (BC):** Tavanı belirleyen eğitim miktarı. CPU'da 28 sn, GPU'da 3 kat eğitimle 42 sn (p=0.019), ince ayarla 43-51 sn; uzman 104 sn. Model boyutu etkisiz.
+- **Soru 2 (DAgger):** Müdahale sıklığı 5 turda %34 düştü, ama ajanın tek başına performansı değişmedi. "Müdahale azaldı" ile "ajan iyileşti" ayrı ölçülmeli.
+- **Soru 3 (PPO):** Değer başlığının gradyanı BC politikasını bozuyordu; düzeltildi. Düzeltilmiş PPO 43.1'den 48.5 sn'ye çıkardı (p=0.16). KL ~0.01'i geçince performans düşüyor.
+- **Metodoloji:** 30 bölümlük ölçümler yanıltıcı (std ≈ ortalama); aynı tarifin iki eğitimi arasında ~8 sn fark var. 100 bölüm, kontrol grubu ve eğitim tekrarları şart.
+
+## Deneyler (her biri en az `play --episodes 50` ile değerlendirilir)
 
 | # | Deney | Karşılaştırma |
 |---|---|---|

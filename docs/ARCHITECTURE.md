@@ -268,3 +268,40 @@ KL katsayısı veya daha düşük lr ile daha uzun eğitim, ve "eğitimde en iyi
 (`--max-steps` vermeyin), ardından düşük öğrenme oranlı ince ayar yapın:
 `train-bc --init workspace/models/policy_bc.pt --lr 3e-4 --epochs 3 --out workspace/models/policy_ft.pt`.
 Simülatörde bu iki adım birlikte en büyük kazancı verdi.
+
+### DAgger (GPU tabanı üzerinde, 5 tur)
+
+Taban: 2. çalıştırmanın BC w32 + ince ayar modeli (43.1 sn). Her tur: 30 bölüm müdahaleli oyun
+(HG-DAgger `windows`), birikimli veriyle 2 × 600 adım ince ayar (lr 1e-4, ısınmasız), 100 bölüm değerlendirme.
+
+| Tur | Müdahale / dk | Müdahaleli oyun (sn) | Ajan tek başına, 100 bölüm (sn) | Medyan |
+|---|---|---|---|---|
+| taban | – | – | 43.1 | 32.6 |
+| 1 | 5.67 | 83.6 | 44.4 | 33.5 |
+| 2 | 5.20 | 60.0 | 42.0 | 33.3 |
+| 3 | 4.13 | 58.6 | 40.8 | 31.3 |
+| 4 | 3.97 | 51.4 | 43.7 | 31.2 |
+| 5 | 3.75 | 67.1 | (kota doldu) | – |
+
+**Bulgu:** müdahale sıklığı her turda düştü (5.67 → 3.75/dk, −%34): ajan, insanın müdahale ettiği
+durumlarda giderek insana benziyor. Ancak ajanın **tek başına** hayatta kalma süresi değişmedi
+(40.8-44.4 sn, hepsi tabanın ±3 sn'si içinde). Olası açıklamalar: (1) müdahaleler sadece "uzmanın
+fark ettiği" hataları düzeltiyor; ajanı öldüren hataların bir kısmı uzmanın da kurtaramadığı, daha
+önceki kararlardan kaynaklanan durumlar (müdahaleli oyunda bile ölüm var); (2) tur başına eklenen veri
+(~30 bölüm) 163 bin gösterim karesi yanında küçük; (3) müdahale sıklığı, ajan daha erken öldüğü için
+de düşebilir (müdahaleli oyun süresi 83.6 → 51.4 sn azaldı). Tez için önemli bir sonuç: **DAgger'da
+müdahale sıklığının düşmesi, tek başına performans arttığı anlamına gelmez**; ikisi ayrı ölçülmeli.
+
+### GPU deneyinin özeti
+
+| Yöntem | Etki (100 bölüm) | Anlamlı mı? |
+|---|---|---|
+| Daha fazla BC eğitimi (CPU 9.6 bin → GPU 30 bin adım) | 28.0 → 41.8 sn | evet (p = 0.019) |
+| Düşük lr ince ayar | +4 ile +9 sn (iki çalıştırma) | 1. çalıştırmada evet (p = 0.047) |
+| Daha büyük model (w64) | fark yok | hayır |
+| PPO (düzeltilmiş) | 43.1 → 48.5 sn | hayır (p = 0.16), ama artık bozmuyor |
+| DAgger (5 tur) | fark yok; müdahale sıklığı −%34 | hayır |
+| Eğitim tekrarları arası fark | ~8 sn | – |
+
+En iyi gözlenen model: GPU BC w32 + ince ayar, 51.3 sn (medyan 40.6, %32'si 60 sn'yi geçiyor);
+uzmanın ~%50'si. CPU'daki başlangıç noktası 28.0 sn idi.

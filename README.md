@@ -124,8 +124,12 @@ Telefonda **normal şekilde** oyna. Swipe'ların `adb getevent` ile otomatik oku
 
 ```bash
 python -m subway_rl label            # kayıtlara durum etiketi koy
-python -m subway_rl train-bc --epochs 30
+python -m subway_rl train-bc --epochs 24
+python -m subway_rl train-bc --init workspace/models/policy_bc.pt --lr 3e-4 --epochs 3 \
+    --out workspace/models/policy_ft.pt     # düşük öğrenme oranlı ince ayar
 ```
+
+Simülatörde en büyük kazancı bu iki adım verdi: her epoch'ta verinin **tamamından** geçen uzun bir eğitim (`--max-steps` verme) ve ardından düşük öğrenme oranlı kısa bir ince ayar. GPU'da (Colab T4) ajan 28 sn'den 43-51 sn'ye çıktı (uzman 104 sn); model boyutunu büyütmek fayda getirmedi. Ayrıntılar: docs/ARCHITECTURE.md, "Simülatör doğrulaması 3". `play`, `dagger`, `ppo` ve `export` komutları varsa otomatik olarak sırasıyla `policy_ppo.pt`, `policy_ft.pt`, `policy_bc.pt` modelini kullanır.
 
 Önemli metrik **olay-F1**'dir (doğru swipe'ı ±2 kare içinde bulma oranı). Eğitim yarıda kesilirse (elektrik, bilgisayar kapanması) aynı komutu tekrar çalıştır: her epoch sonunda kaydedilen durumdan devam eder.
 
@@ -156,10 +160,14 @@ Dürüst not: simülatörde DAgger, aynı ince ayarı yapan kontrole göre anlam
 ### Adım 6: Pekiştirmeli öğrenme (PPO)
 
 ```bash
-python -m subway_rl ppo --iters 50
+python -m subway_rl ppo --init workspace/models/policy_ft.pt --iters 40 --lr 3e-5
 ```
 
 Ajan kendi kendine oynar, ölür, yeniden başlar ve hayatta kalma ödülüyle gelişir. Bu adım uzun sürer (saatler), gece boyunca çalışabilir.
+
+- Çıktıdaki **KL_bc** değerini izle: simülatörde KL ~0.01'i geçince performans düştü. Geçerse durdur ya da `--lr` değerini düşür.
+- Eğitim içindeki bölüm ortalamaları çok gürültülüdür. Kararı her zaman `play --episodes 50` ile, PPO öncesi modelle karşılaştırarak ver.
+- Simülatörde düzeltilmiş PPO tabanı 43.1'den 48.5 sn'ye çıkardı (anlamlı değil, p=0.16). Asıl kazanç BC adımından geliyor.
 
 ### Adım 7: Telefona yükle (Uygulama modu)
 
@@ -184,6 +192,12 @@ python -m subway_rl report           # workspace/results/REPORT.md + grafikler
 ```
 
 ---
+
+## GPU'da simülatör deneyi (Google Colab)
+
+[`notebooks/gpu_experiment.ipynb`](notebooks/gpu_experiment.ipynb) dosyasını Colab'da aç (GitHub'dan: `colab.research.google.com/github/Begenc2005/subway_rl/blob/main/notebooks/gpu_experiment.ipynb`), çalışma ortamını T4 GPU yap ve hücreleri çalıştır. `pc/scripts/gpu_experiment.py` her aşamanın sonucunu kaydeder; `--stages`, `--widths`, `--base` ile kısıtlı GPU süresine göre ayarlanabilir. Ücretsiz Colab hesabında GPU kotası ~4-5 saatte doluyor.
+
+Sonuçları karşılaştırmak için: `python scripts/compare.py cpu:../docs/results/cpu gpu:/content/run/results --base cpu:eval_big_policy_control_ft`
 
 ## Telefon olmadan deneme: simülatör
 
