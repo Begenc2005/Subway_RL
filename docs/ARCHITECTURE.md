@@ -229,6 +229,41 @@ ihtiyaç duyuyor), ancak 1. tur sonrası kapalı döngü süresi tabandan düş�
 Pro hesabın Colab GPU kotası 2. tur sırasında doldu ve makine kapandı; kalan turlar ve uzun PPO ikinci
 hesapta yeniden çalıştırıldı (aşağıda).
 
+### Eğitim çalıştırmaları arası varyans
+
+İkinci hesapta aynı veri, aynı seed'ler ve aynı ayarlarla yeniden eğitilen "GPU BC w32 + ince ayar" modeli
+**43.1 ± 3.8 sn** (medyan 32.6, >60 sn %21) verdi; ilk çalıştırma 51.3 sn idi. GPU'daki deterministik olmayan
+işlemler yüzünden **aynı tarifin iki eğitimi arasında ~8 sn fark** olabiliyor. Sonuç: tek bir eğitim
+çalıştırmasıyla iki yöntemi karşılaştırmak yetmez; tez için her koşulda en az 2-3 eğitim tekrarı önerilir.
+Her iki çalıştırma da CPU kontrolünden (32.7 sn) belirgin şekilde iyi.
+
+### PPO (düzeltilmiş) — gerçek RL ince ayarı
+
+Bu deney sırasında PPO'daki asıl hata bulundu: değer başlığının kaybı paylaşılan gövdeye akıyor ve değer
+ısınması önceden eğitilmiş politikayı bozuyordu (ilk iterasyonda bölüm süresi 28 → 4 sn, KL 0.17). CPU'daki
+tüm PPO çöküşlerinin nedeni buydu. Düzeltme: PPO'da değer başlığı ayrılmış (detach) özelliklerle çalışır
+(`PolicyNet.ppo_forward`); düzeltmeden sonra ilk güncelleme KL'si 0.0001.
+
+Düzeltilmiş PPO, taban modelden (43.1 sn) başlatıldı: lr 3e-5, KL cezası 0.2, T = 0.5, 4096 adım/iterasyon.
+
+| PPO iterasyonu (10'luk ortalama, eğitimdeki olasılıksal politika) | 0-9 | 10-19 | 20-29 | 30-39 | 40-48 |
+|---|---|---|---|---|---|
+| Bölüm süresi (sn) | 47.6 | 51.0 | 55.5 | 54.6 | 34.6 |
+| KL(π ‖ π_BC) | 0.0008 | 0.0024 | 0.0043 | 0.0102 | 0.0171 |
+
+KL ~0.01'i geçince performans düştü; eğitim 49. iterasyonda (~200 bin adım) durduruldu.
+
+| Model (100 bölüm, deterministik karar kuralı) | Ort. (sn) | Medyan | >60 sn | p (tabandan iyi) |
+|---|---|---|---|---|
+| Taban: GPU BC w32 + ince ayar (2. çalıştırma) | 43.1 ± 3.8 | 32.6 | %21 | – |
+| + PPO, 49. iterasyon (son) | **48.5 ± 4.1** | **39.6** | **%27** | 0.156 |
+| + PPO, eğitimde en iyi görünen iterasyon | 45.9 ± 4.2 | 33.1 | %22 | 0.390 |
+
+Düzeltilmiş PPO ilk kez ajanı bozmadan iyileştirme yönünde ilerledi (+5.4 sn ortalama, +7 sn medyan),
+ancak bu bütçede istatistiksel olarak anlamlı değil. Öneri: KL'yi 0.005 civarında tutan uyarlanabilir
+KL katsayısı veya daha düşük lr ile daha uzun eğitim, ve "eğitimde en iyi" yerine son checkpoint
+(eğitim içi bölüm ortalamaları çok gürültülü; en iyi seçimi yanıltıcı oldu).
+
 **Gerçek telefon için çıkarım:** GPU'lu bir bilgisayarda `train-bc` her epoch'ta tüm veriden geçsin
 (`--max-steps` vermeyin), ardından düşük öğrenme oranlı ince ayar yapın:
 `train-bc --init workspace/models/policy_bc.pt --lr 3e-4 --epochs 3 --out workspace/models/policy_ft.pt`.
